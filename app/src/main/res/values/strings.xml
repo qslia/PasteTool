@@ -18,7 +18,8 @@
 
     <string name="message_input_hint">Type a message…</string>
     <string name="send">Send</string>
-    <string name="send_phone_clipboard">Send phone clipboard</string>
+    <string name="plus_button">+</string>
+    <string name="more_options">Add image or video</string>
     <string name="pick_image">Pick image</string>
     <string name="pick_video">Pick video</string>
     <string name="video_message">Video</string>
@@ -44,10 +45,7 @@
     <string name="image_save_failed">Could not save the image</string>
     <string name="storage_permission_denied">Storage permission is needed to save images</string>
     <string name="clipboard_unavailable">Clipboard is not available</string>
-    <string name="clipboard_empty">Phone clipboard is empty</string>
     <string name="message_required">Text is required</string>
-    <string name="sent_to_computer">Sent to the computer</string>
-    <string name="already_latest_clip">That text is already the latest message.</string>
     <string name="sender_phone">Phone</string>
     <string name="sender_computer">Computer</string>
     <string name="image_message">Shared image</string>
@@ -55,13 +53,13 @@
     <string name="image_unavailable">Image is unavailable</string>
     <string name="copied_image_to_phone">Image copied to phone clipboard</string>
     <string name="image_copy_failed">Could not copy the image</string>
-    <string name="image_read_failed">Could not read the clipboard image</string>
-    <string name="image_read_failed_with_reason">Could not read the clipboard image (%1$s)</string>
+    <string name="image_read_failed">Could not read the image</string>
+    <string name="image_read_failed_with_reason">Could not read the image (%1$s)</string>
     <string name="image_too_large">Image is too large (max 10 MB)</string>
     <string name="sent_image_to_computer">Image sent to the computer</string>
 
     <string name="home_intro_title">Welcome to Paste Tool</string>
-    <string name="home_intro_body">Share text and images between your computer and phone over Wi-Fi in a chat-style conversation.\n\n1. Tap Web Admin below and start the service.\n2. On a computer connected to the same Wi-Fi or hotspot, open the address shown (it includes an access token).\n3. Computer → phone: type or paste text in the composer on the webpage and click Send, or paste/drop an image/video (or use Send image / Send video). Messages, images and videos appear in the conversation on the phone; tap an image or video to open it, tap Copy on a received item, or Save on a received image/video to keep it on the phone.\n4. Phone → computer: copy text, an image or a video on the phone and tap Send phone clipboard, or type a message and tap Send. You can also tap Pick image or Pick video to choose from the phone. The webpage updates automatically; use Copy or Save there.\n5. Tap Font in the header to adjust the text size; the choice is saved for next time.\n6. Stop the service on the Web Admin screen or from the notification when you are done.</string>
+    <string name="home_intro_body">Share text and images between your computer and phone over Wi-Fi in a chat-style conversation.\n\n1. Tap Web Admin below and start the service.\n2. On a computer connected to the same Wi-Fi or hotspot, open the address shown (it includes an access token).\n3. Computer → phone: type or paste text in the composer on the webpage and click Send, or paste/drop an image/video (or use Send image / Send video). Messages, images and videos appear in the conversation on the phone; tap an image or video to open it, tap Copy on a received item, or Save on a received image/video to keep it on the phone.\n4. Phone → computer: type a message and tap Send, or tap + next to Send to pick an image or a video from the phone. The webpage updates automatically; use Copy or Save there.\n5. Tap Font in the header to adjust the text size; the choice is saved for next time.\n6. Stop the service on the Web Admin screen or from the notification when you are done.</string>
 
     <string name="web_admin">Web Admin</string>
     <string name="web_admin_running">Service running</string>

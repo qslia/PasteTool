@@ -34,6 +34,7 @@ import android.widget.VideoView
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
+import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import java.io.ByteArrayOutputStream
@@ -60,11 +61,11 @@ class MainActivity : BaseActivity() {
     private lateinit var messageList: LinearLayout
     private lateinit var emptyTextView: TextView
     private lateinit var messageInput: EditText
-    private lateinit var sendClipboardButton: Button
     private lateinit var sendMessageButton: Button
     private lateinit var sendStatusTextView: TextView
     private var activeVideoView: VideoView? = null
     private var activeVideoContainer: FrameLayout? = null
+    private var activeMediaController: MediaController? = null
 
     private val timeFormatToday = SimpleDateFormat("HH:mm", Locale.getDefault())
     private val timeFormatWithDate = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
@@ -121,13 +122,11 @@ class MainActivity : BaseActivity() {
         messageList = findViewById(R.id.messageList)
         emptyTextView = findViewById(R.id.emptyTextView)
         messageInput = findViewById(R.id.messageInput)
-        sendClipboardButton = findViewById(R.id.sendClipboardButton)
         sendMessageButton = findViewById(R.id.sendMessageButton)
         sendStatusTextView = findViewById(R.id.sendStatusTextView)
 
         val webAdminButton = findViewById<Button>(R.id.webAdminButton)
-        val pickImageButton = findViewById<Button>(R.id.pickImageButton)
-        val pickVideoButton = findViewById<Button>(R.id.pickVideoButton)
+        val plusButton = findViewById<Button>(R.id.plusButton)
         val fontButton = findViewById<TextView>(R.id.fontButton)
         val themeButton = findViewById<TextView>(R.id.themeButton)
         val helpButton = findViewById<TextView>(R.id.helpButton)
@@ -138,17 +137,11 @@ class MainActivity : BaseActivity() {
         fontButton.setOnClickListener { showFontSizeDialog() }
         themeButton.setOnClickListener { showThemeDialog() }
         helpButton.setOnClickListener { showHelpDialog() }
-        sendClipboardButton.setOnClickListener { sendPhoneClipboard() }
         sendMessageButton.setOnClickListener { sendTypedMessage() }
-        pickImageButton.setOnClickListener {
-            pickImageLauncher.launch(
-                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-            )
-        }
-        pickVideoButton.setOnClickListener {
-            pickVideoLauncher.launch(
-                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
-            )
+        plusButton.setOnClickListener { showAddMediaMenu(plusButton) }
+        messageScrollView.setOnScrollChangeListener { _, _, _, _, _ ->
+            // Hide the floating playback controls while the conversation scrolls.
+            activeMediaController?.hide()
         }
 
         refreshClips()
@@ -176,6 +169,7 @@ class MainActivity : BaseActivity() {
 
     override fun onPause() {
         super.onPause()
+        activeMediaController?.hide()
         activeVideoView?.let { video ->
             if (video.isPlaying) {
                 video.pause()
@@ -344,6 +338,30 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    private fun showAddMediaMenu(anchor: View) {
+        val popup = PopupMenu(this, anchor)
+        popup.menu.add(0, MENU_PICK_IMAGE, 0, R.string.pick_image)
+        popup.menu.add(0, MENU_PICK_VIDEO, 1, R.string.pick_video)
+        popup.setOnMenuItemClickListener { item ->
+            when (item.itemId) {
+                MENU_PICK_IMAGE -> {
+                    pickImageLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                    true
+                }
+                MENU_PICK_VIDEO -> {
+                    pickVideoLauncher.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
+                    )
+                    true
+                }
+                else -> false
+            }
+        }
+        popup.show()
+    }
+
     private fun sendTypedMessage() {
         val validation = ClipValidator.validate(messageInput.text?.toString())
         val content = validation.content
@@ -420,6 +438,7 @@ class MainActivity : BaseActivity() {
         videoView.requestFocus()
         activeVideoView = videoView
         activeVideoContainer = container
+        activeMediaController = controller
     }
 
     private fun setVideoPreviewVisible(container: FrameLayout, visible: Boolean) {
@@ -467,6 +486,8 @@ class MainActivity : BaseActivity() {
     }
 
     private fun stopInlineVideo() {
+        activeMediaController?.hide()
+        activeMediaController = null
         activeVideoView?.let { video ->
             runCatching { video.stopPlayback() }
             video.visibility = View.GONE
@@ -747,115 +768,6 @@ class MainActivity : BaseActivity() {
         }
     }
 
-    private fun sendPhoneClipboard() {
-        val clipboard = getSystemService(ClipboardManager::class.java)
-        val primaryClip = clipboard?.primaryClip
-        if (primaryClip == null || primaryClip.itemCount == 0) {
-            showSendStatus(getString(R.string.clipboard_empty), true)
-            return
-        }
-        for (index in 0 until primaryClip.itemCount) {
-            val clipItem = primaryClip.getItemAt(index)
-            val candidate = clipboardItemUri(clipItem) ?: continue
-            when (clipboardMediaType(primaryClip, candidate)) {
-                Clip.TYPE_IMAGE -> {
-                    sendImageUri(candidate)
-                    return
-                }
-                Clip.TYPE_VIDEO -> {
-                    sendVideoUri(candidate)
-                    return
-                }
-            }
-        }
-
-        val item = primaryClip.getItemAt(0)
-        val raw = item.coerceToText(this)?.toString()
-        if (raw.isNullOrBlank()) {
-            showSendStatus(getString(R.string.clipboard_empty), true)
-            return
-        }
-
-        val validation = ClipValidator.validate(raw)
-        val content = validation.content
-        if (content == null) {
-            showSendStatus(validation.error ?: getString(R.string.clipboard_empty), true)
-            return
-        }
-
-        val latest = dbHelper.getAllClips(limit = 1).firstOrNull()
-        if (latest != null && latest.content == content) {
-            showSendStatus(getString(R.string.already_latest_clip), false)
-            return
-        }
-
-        dbHelper.insertClip(content, Clip.SOURCE_PHONE)
-        showSendStatus(getString(R.string.sent_to_computer), false)
-        refreshClips()
-    }
-
-    /**
-     * Finds the media type of a clipboard URI. Besides the clip's MIME types, the URI's
-     * own MIME type and the file signature are checked, and Intent-based clip items are
-     * supported, because apps (especially manufacturer clipboards) do not all describe
-     * media clips the same way.
-     */
-    private fun clipboardMediaType(primaryClip: ClipData, uri: Uri): String? {
-        val description = primaryClip.description
-        if (description != null) {
-            for (index in 0 until description.mimeTypeCount) {
-                val mime = description.getMimeType(index)
-                if (mime != null) {
-                    if (mime.startsWith("image/")) {
-                        return Clip.TYPE_IMAGE
-                    }
-                    if (mime.startsWith("video/")) {
-                        return Clip.TYPE_VIDEO
-                    }
-                }
-            }
-        }
-        val resolvedType = try {
-            contentResolver.getType(uri)
-        } catch (e: Exception) {
-            null
-        }
-        if (resolvedType?.startsWith("image/") == true) {
-            return Clip.TYPE_IMAGE
-        }
-        if (resolvedType?.startsWith("video/") == true) {
-            return Clip.TYPE_VIDEO
-        }
-        return try {
-            contentResolver.openInputStream(uri)?.use { input ->
-                val header = ByteArray(16)
-                val read = input.read(header)
-                if (read <= 0) {
-                    null
-                } else {
-                    val bytes = header.copyOf(read)
-                    when {
-                        ClipMedia.looksLikeImage(bytes) -> Clip.TYPE_IMAGE
-                        ClipMedia.looksLikeVideo(bytes) -> Clip.TYPE_VIDEO
-                        else -> null
-                    }
-                }
-            }
-        } catch (e: Exception) {
-            null
-        }
-    }
-
-    private fun clipboardItemUri(item: ClipData.Item): Uri? {
-        item.uri?.let { return it }
-        val intent = item.intent ?: return null
-        return try {
-            (intent.extras?.get(Intent.EXTRA_STREAM) as? Uri) ?: intent.data
-        } catch (e: Exception) {
-            intent.data
-        }
-    }
-
     private fun sendImageUri(uri: Uri) {
         val (bytes, error) = readClipboardImageBytes(uri)
         if (bytes == null) {
@@ -1041,5 +953,7 @@ class MainActivity : BaseActivity() {
 
     companion object {
         private const val SAVE_ALBUM = "PasteTool"
+        private const val MENU_PICK_IMAGE = 1
+        private const val MENU_PICK_VIDEO = 2
     }
 }

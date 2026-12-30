@@ -3,17 +3,17 @@
 A chat-style, two-way clipboard bridge for text, images and videos between your phone and a computer on the same Wi-Fi network — no account, no cloud.
 
 - **Computer → phone**: send text, an image or a video from the computer webpage; it appears as an incoming bubble in the phone conversation, where you tap **Copy** or **Save** (and tap images/videos to open them).
-- **Phone → computer**: copy text or an image (such as a screenshot) on the phone and tap **Send phone clipboard**, tap **Pick image** / **Pick video**, or type a message in the phone composer; it appears automatically in the webpage conversation, where you click **Copy** or **Save**.
+- **Phone → computer**: type a message in the phone composer, or tap the **+** button next to **Send** and choose **Pick image** / **Pick video** to send media from the phone; it appears automatically in the webpage conversation, where you click **Copy** or **Save**.
 
 ## Features
 
 - **Conversation on the phone**:
   - Chat bubbles show the sender name (**Phone** or **Computer**): messages sent from this phone are on the right (accent color); messages sent from the computer are on the left. Text bubbles have a **Copy** action; received image/video bubbles have **Copy** (puts the file on the phone clipboard through a `FileProvider` URI) and **Save** (writes it to the phone gallery under `Pictures/PasteTool` for images or `Movies/PasteTool` for videos). On Android 10+ saving uses `MediaStore` with no permission; on Android 7–9 it asks for storage permission. Saved files are named `paste_YYYYMMDD_HHmmss.<ext>`.
-  - **Composer at the bottom**: type a message and tap **Send**, tap **Send phone clipboard** to send whatever is currently on the phone clipboard (text, an image, or a video), or tap **Pick image** / **Pick video** to choose with the system picker. Duplicate guard when text equals the latest message.
-  - **Images**: stored privately in the app, shown as scaled previews in the chat, and removed from storage when the message is deleted. Maximum image size is 10 MB. Clipboard image detection checks every clip item (URI, Intent stream, clip MIME types, the content resolver's MIME type and common image file signatures), so it also handles clipboards that report generic MIME types; if a phone's clipboard image cannot be read by third-party apps, **Pick image** is the fallback.
+  - **Composer at the bottom**: type a message and tap **Send**; tap the **+** button to the right of **Send** to open a menu with **Pick image** and **Pick video** (system picker). Images and videos chosen there are sent to the computer immediately.
+  - **Images**: stored privately in the app, shown as scaled previews in the chat, and removed from storage when the message is deleted. Maximum image size is 10 MB.
   - **Videos**: stored privately in the app, shown as a thumbnail preview in the chat (first key frame extracted with `MediaMetadataRetriever`, cached as a JPEG next to the video, centered play badge, duration and file size pill), and removed from storage (along with its cached thumbnail) when the message is deleted. Maximum video size is 100 MB; videos are validated with `MediaMetadataRetriever` (playable MP4/MOV/WebM/MKV/3GP/AVI depending on the phone's codecs) when sent or received.
   - **Full-screen image viewer**: tap any image bubble to open it full screen (dark background, sender shown in the top bar). Pinch to zoom, double-tap to toggle between fit and 2.5× zoom, drag to pan, Back or the arrow to close. The screen stays on while viewing.
-  - **Inline video playback**: tap a video preview in a bubble to play it right there — the inline player replaces the thumbnail/play badge/meta in place (same size and position) with standard playback controls (pause/seek); only one inline video plays at a time, it pauses when the app goes to the background, and playback errors restore the preview and show a message.
+  - **Inline video playback**: tap a video preview in a bubble to play it right there — the inline player replaces the thumbnail/play badge/meta in place (same size and position) with standard playback controls (pause/seek); the controls hide automatically while the conversation is scrolled (the video keeps playing; tap the video to show them again). Only one inline video plays at a time, it pauses when the app goes to the background, and playback errors restore the preview and show a message.
   - **Full-screen video player**: tap **Full screen** in a video bubble's footer to open `VideoPlayerActivity` with playback controls; playback position is kept across rotation/pause, and the screen stays on while playing.
   - Auto-scrolls to the newest message; timestamps shown as `HH:mm` today, `MM-dd HH:mm` for older messages; line breaks and indentation are preserved.
   - Keyboard-aware layout (composer stays above the soft keyboard).
@@ -34,7 +34,7 @@ A chat-style, two-way clipboard bridge for text, images and videos between your 
 
 | Screen | Purpose |
 | --- | --- |
-| `MainActivity` | Paste Tool chat: text/image/video bubbles, Copy/Save on received messages, composer, Send phone clipboard, Pick image, Pick video |
+| `MainActivity` | Paste Tool chat: text/image/video bubbles, Copy/Save on received messages, composer with Send and + (Pick image / Pick video) |
 | `ImageViewerActivity` / `ZoomImageView` | Full-screen image viewer with pinch/double-tap zoom and drag-to-pan |
 | `VideoPlayerActivity` | Full-screen video player with playback controls |
 | `WebAdminActivity` | Start/stop the local web admin server and show/copy its URL |
@@ -186,11 +186,11 @@ Table `clips`:
 
 Migrations: version 2 adds `type`, `file_name`, `mime_type`, `width` and `height` (existing text clips become `type = 'text'`); version 3 adds `duration_ms` and `size_bytes`.
 
-Clipboard access notes:
+Clipboard and media notes:
 
-- Reading the phone clipboard happens only when you tap **Send phone clipboard** while the app is in the foreground (required on Android 10+). Text clips are sent as text; if the clipboard holds an image or video (for example a screenshot), the media is read, validated and sent.
+- Sending images/videos from the phone uses the system photo picker (**+ → Pick image** / **Pick video**), which needs no storage permission; picked media is read, validated and stored privately.
 - Copying text to the phone clipboard uses `ClipData.newPlainText`. Copying a received image/video puts a `FileProvider` `content://` URI on the clipboard with `ClipData.newUri`, so other apps can paste it; if a particular app does not accept clipboard media, save it from the gallery/webpage instead.
-- On Android 13+ the system shows its own copy confirmation; on Android 12+ the system may also show a toast when the app reads the clipboard, which is expected.
+- On Android 13+ the system shows its own copy confirmation when something is copied to the clipboard.
 
 ## Build and Run
 
@@ -228,8 +228,8 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 4. **Computer → phone (text)**: type or paste text into the composer on the webpage and click **Send to phone**. The message appears on the right side of the webpage conversation; on the phone it appears as an incoming bubble on the left — tap **Copy** on it, then paste anywhere on the phone.
 5. **Computer → phone (image)**: paste an image (Ctrl+V) anywhere on the webpage, drag and drop it, or click **Send image**. On the phone it appears as an image bubble; tap the image to view it full screen (pinch or double-tap to zoom, drag to pan), **Copy** to put the image on the phone clipboard, or **Save** to save it to the gallery (`Pictures/PasteTool`).
 6. **Computer → phone (video)**: drag and drop a video onto the webpage, paste it, or click **Send video** (max 100 MB). The webpage shows a video bubble with controls once sent. On the phone it appears as a video card showing duration and size; tap it to play inline in the bubble, tap **Full screen** to open the full-screen player, **Copy** to put it on the phone clipboard, or **Save** to save it to `Movies/PasteTool`.
-7. **Phone → computer (text)**: copy text on the phone in any app, open Paste Tool, and tap **Send phone clipboard** (or type a message in the composer and tap **Send**). The webpage conversation updates automatically; click **Copy** on the message (or **Delete** / **Clear all**) and paste anywhere on the computer.
-8. **Phone → computer (image/video)**: copy an image or screenshot on the phone, open Paste Tool, and tap **Send phone clipboard** — or tap **Pick image** / **Pick video** to choose with the system picker. The media appears in the webpage conversation (images: **Copy** / **Save**; videos: inline player, **Save** for downloads).
+7. **Phone → computer (text)**: type a message in the composer and tap **Send**. The webpage conversation updates automatically; click **Copy** on the message (or **Delete** / **Clear all**) and paste anywhere on the computer.
+8. **Phone → computer (image/video)**: tap **+** next to **Send** and choose **Pick image** or **Pick video**, then select the file with the system picker. The media appears in the webpage conversation (images: **Copy** / **Save**; videos: inline player, **Save** for downloads).
 9. Use **Delete** / **Clear all** on the webpage to remove old messages and their media files. Stop the service from **Web Admin** or the notification when done.
 
 ## Troubleshooting
@@ -239,7 +239,7 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 - **Start fails**: the phone may not be connected to Wi-Fi/hotspot, or ports `8080`–`8089` may all be occupied.
 - **Copy on the webpage fails**: some browsers restrict clipboard scripts; the fallback usually works on a button click — if not, select the text and press Ctrl+C. For images, use **Save** if **Copy** is blocked.
 - **Image paste on the webpage does nothing**: make sure the clipboard contains an image file (not a file path or link) and that the image is under 10 MB; you can also use **Send image** or drag-and-drop.
-- **Phone clipboard appears empty or image cannot be sent**: make sure you copied an image/screenshot (not just an image link/file path); some phones keep clipboard images private to system apps, so if the status line reports a read error, use **Pick image** instead. On some phones, sensitive content (passwords) is hidden from other apps.
+- **Pick image / Pick video fails on the phone**: make sure the file is an image under 10 MB or a video under 100 MB in a format Android supports; the status line above the composer shows the reason if reading or validating the file fails.
 - **Pasted image on the phone is rejected**: only real image formats recognized by Android are accepted (PNG, JPEG, WebP, GIF, BMP, HEIC); very large files over 10 MB are refused.
 - **Saved image or video not visible in the gallery**: look in `Pictures/PasteTool` (images) or `Movies/PasteTool` (videos); on Android 7–9 the media scanner runs after saving, so the gallery may take a few seconds to show it. If saving fails, the app shows a message instead of failing silently.
 - **Video sending fails on the webpage**: videos must be under 100 MB and in a format Android can read (commonly MP4/H.264 or WebM). The browser sends the raw file with its `video/*` MIME type; if it fails, the message area shows the server error.
