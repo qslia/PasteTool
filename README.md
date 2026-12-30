@@ -2,6 +2,8 @@
 
 <img src="screenshots/icon.svg" width="128" alt="Paste Tool app icon">
 
+English | [简体中文](README_CN.md)
+
 A chat-style, two-way clipboard bridge for text, images and videos between your phone and a computer on the same Wi-Fi network — no account, no cloud.
 
 - **Computer → phone**: send text, an image or a video from the computer webpage; it appears as an incoming bubble in the phone conversation, where you tap **Copy** or **Save** (and tap images/videos to open them).
@@ -72,6 +74,7 @@ app/src/main/
 │   ├── WebAdminServerManager.kt     # Server lifecycle, Wi-Fi IP, token, URL
 │   ├── WebAdminService.kt           # Foreground service keeping server alive
 │   ├── WebAdminActivity.kt          # Start/stop screen with URL and copy button
+│   ├── LanguageManager.kt           # Language options (English / 简体中文), persistence, locale wrapping
 │   ├── FontSizeManager.kt           # Font size options, persistence, context wrapping
 │   ├── ThemeManager.kt              # Four selectable themes
 │   └── EdgeToEdgeUtils.kt           # Edge-to-edge inset handling
@@ -82,6 +85,7 @@ app/src/main/
     ├── layout/                      # Screen and message bubble layouts
     ├── mipmap-*/                    # Launcher icons (legacy PNGs + adaptive icons)
     ├── values/                      # Strings (English UI), colors, themes
+    ├── values-zh-rCN/               # Simplified Chinese strings
     └── xml/                         # Backup rules and FileProvider paths (file_paths.xml)
 ```
 
