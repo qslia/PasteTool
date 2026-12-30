@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.graphics.PorterDuff
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
@@ -24,6 +23,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.MediaController
@@ -42,6 +42,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 
 /**
  * Paste Tool as a chat-style clipboard bridge between the phone and a computer on the
@@ -63,10 +64,13 @@ class MainActivity : BaseActivity() {
     private lateinit var sendMessageButton: Button
     private lateinit var sendStatusTextView: TextView
     private var activeVideoView: VideoView? = null
+    private var activeVideoContainer: FrameLayout? = null
 
     private val timeFormatToday = SimpleDateFormat("HH:mm", Locale.getDefault())
     private val timeFormatWithDate = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
     private val statusHandler = Handler(Looper.getMainLooper())
+    private val thumbnailHandler = Handler(Looper.getMainLooper())
+    private val thumbnailExecutor = Executors.newSingleThreadExecutor()
     private val hideStatusRunnable = Runnable { sendStatusTextView.visibility = View.GONE }
 
     private val dataChangeReceiver = object : BroadcastReceiver() {
@@ -182,6 +186,7 @@ class MainActivity : BaseActivity() {
     override fun onDestroy() {
         stopInlineVideo()
         statusHandler.removeCallbacks(hideStatusRunnable)
+        thumbnailExecutor.shutdownNow()
         dbHelper.close()
         super.onDestroy()
     }
@@ -212,9 +217,8 @@ class MainActivity : BaseActivity() {
             val senderView = itemView.findViewById<TextView>(R.id.messageSenderTextView)
             val imageView = itemView.findViewById<ImageView>(R.id.messageImageView)
             val contentView = itemView.findViewById<TextView>(R.id.messageContentTextView)
-            val videoContainer = itemView.findViewById<LinearLayout>(R.id.messageVideoContainer)
-            val videoIcon = itemView.findViewById<ImageView>(R.id.messageVideoIcon)
-            val videoTitle = itemView.findViewById<TextView>(R.id.messageVideoTitle)
+            val videoContainer = itemView.findViewById<FrameLayout>(R.id.messageVideoContainer)
+            val videoThumbnail = itemView.findViewById<ImageView>(R.id.messageVideoThumbnail)
             val videoMeta = itemView.findViewById<TextView>(R.id.messageVideoMeta)
             val videoView = itemView.findViewById<VideoView>(R.id.messageVideoView)
             val fullscreenView = itemView.findViewById<TextView>(R.id.messageVideoFullscreenButton)
@@ -243,10 +247,9 @@ class MainActivity : BaseActivity() {
                 imageView.visibility = View.GONE
                 contentView.visibility = View.GONE
                 videoContainer.visibility = View.VISIBLE
-                videoIcon.setColorFilter(contentColor, PorterDuff.Mode.SRC_IN)
-                videoTitle.setTextColor(contentColor)
-                videoMeta.setTextColor(contentColor)
-                videoMeta.alpha = 0.75f
+                sizeVideoPreview(videoContainer, clip)
+                videoThumbnail.setImageDrawable(null)
+                clip.fileName?.let { loadVideoThumbnail(it, videoThumbnail) }
                 val duration = formatDuration(clip.durationMs)
                 val size = formatFileSize(clip.sizeBytes)
                 videoMeta.text = if (size.isEmpty()) {
@@ -254,7 +257,9 @@ class MainActivity : BaseActivity() {
                 } else {
                     getString(R.string.video_meta_format, duration, size)
                 }
-                videoContainer.setOnClickListener { toggleInlineVideo(clip, videoView) }
+                videoContainer.setOnClickListener {
+                    toggleInlineVideo(clip, videoContainer, videoView)
+                }
                 fullscreenView.visibility = View.VISIBLE
                 fullscreenView.setOnClickListener {
                     stopInlineVideo()
@@ -365,10 +370,11 @@ class MainActivity : BaseActivity() {
     }
 
     /**
-     * Plays/pauses a video directly inside its chat bubble. Only one inline video plays
-     * at a time; the bubble's Full screen action opens [VideoPlayerActivity] instead.
+     * Plays a video directly inside its chat bubble by replacing the preview frame in
+     * place. Only one inline video plays at a time; the bubble's Full screen action
+     * opens [VideoPlayerActivity] instead.
      */
-    private fun toggleInlineVideo(clip: Clip, videoView: VideoView) {
+    private fun toggleInlineVideo(clip: Clip, container: FrameLayout, videoView: VideoView) {
         val active = activeVideoView
         if (active === videoView && videoView.visibility == View.VISIBLE) {
             if (videoView.isPlaying) {
@@ -395,7 +401,8 @@ class MainActivity : BaseActivity() {
             return
         }
 
-        sizeInlineVideo(videoView, clip)
+        sizeVideoPreview(container, clip)
+        setVideoPreviewVisible(container, false)
         val controller = MediaController(this)
         controller.setAnchorView(videoView)
         videoView.setMediaController(controller)
@@ -405,15 +412,44 @@ class MainActivity : BaseActivity() {
         }
         videoView.setOnErrorListener { _, _, _ ->
             Toast.makeText(this, R.string.video_play_failed, Toast.LENGTH_SHORT).show()
+            stopInlineVideo()
             true
         }
         videoView.visibility = View.VISIBLE
         videoView.setVideoPath(file.absolutePath)
         videoView.requestFocus()
         activeVideoView = videoView
+        activeVideoContainer = container
     }
 
-    private fun sizeInlineVideo(videoView: VideoView, clip: Clip) {
+    private fun setVideoPreviewVisible(container: FrameLayout, visible: Boolean) {
+        val visibility = if (visible) View.VISIBLE else View.GONE
+        container.findViewById<View>(R.id.messageVideoThumbnail)?.visibility = visibility
+        container.findViewById<View>(R.id.messageVideoIcon)?.visibility = visibility
+        container.findViewById<View>(R.id.messageVideoMeta)?.visibility = visibility
+    }
+
+    private fun loadVideoThumbnail(fileName: String, imageView: ImageView) {
+        imageView.tag = fileName
+        thumbnailExecutor.execute {
+            val bitmap = ClipMedia.videoThumbnail(applicationContext, fileName)
+            thumbnailHandler.post {
+                if (imageView.tag == fileName && bitmap != null) {
+                    imageView.setImageBitmap(bitmap)
+                }
+            }
+        }
+    }
+
+    private fun sizeVideoPreview(container: View, clip: Clip) {
+        val (width, height) = videoDisplaySize(clip)
+        val params = container.layoutParams
+        params.width = width
+        params.height = height
+        container.layoutParams = params
+    }
+
+    private fun videoDisplaySize(clip: Clip): Pair<Int, Int> {
         val metrics = resources.displayMetrics
         val maxWidth = (metrics.widthPixels * 0.68f).toInt()
         val maxHeight = (metrics.heightPixels * 0.32f).toInt()
@@ -424,10 +460,10 @@ class MainActivity : BaseActivity() {
             height = 9
         }
         val scale = minOf(maxWidth.toFloat() / width, maxHeight.toFloat() / height)
-        val params = videoView.layoutParams
-        params.width = (width * scale).toInt()
-        params.height = (height * scale).toInt()
-        videoView.layoutParams = params
+        return Pair(
+            (width * scale).toInt().coerceAtLeast(1),
+            (height * scale).toInt().coerceAtLeast(1),
+        )
     }
 
     private fun stopInlineVideo() {
@@ -435,7 +471,11 @@ class MainActivity : BaseActivity() {
             runCatching { video.stopPlayback() }
             video.visibility = View.GONE
         }
+        activeVideoContainer?.let { container ->
+            setVideoPreviewVisible(container, true)
+        }
         activeVideoView = null
+        activeVideoContainer = null
     }
 
     private fun openVideoPlayer(clip: Clip) {

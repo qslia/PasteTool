@@ -77,6 +77,59 @@ object ClipMedia {
             return
         }
         fileFor(context, fileName).delete()
+        thumbnailFileFor(context, fileName).delete()
+    }
+
+    private fun thumbnailFileFor(context: Context, fileName: String): File =
+        File(mediaDir(context), "thumb_$fileName.jpg")
+
+    /**
+     * Returns a cached preview frame for a stored video (created from the first key
+     * frame and saved as a JPEG next to the video), or null when no frame is available.
+     */
+    fun videoThumbnail(context: Context, fileName: String, maxWidth: Int = 720): Bitmap? {
+        if (!isValidFileName(fileName)) {
+            return null
+        }
+        val file = fileFor(context, fileName)
+        if (!file.exists() || !file.isFile) {
+            return null
+        }
+        val thumbFile = thumbnailFileFor(context, fileName)
+        if (thumbFile.exists() && thumbFile.length() > 0L) {
+            BitmapFactory.decodeFile(thumbFile.absolutePath)?.let { return it }
+        }
+
+        val retriever = MediaMetadataRetriever()
+        val frame: Bitmap? = try {
+            retriever.setDataSource(file.absolutePath)
+            retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                ?: retriever.getFrameAtTime()
+        } catch (e: Exception) {
+            null
+        } finally {
+            runCatching { retriever.release() }
+        }
+        if (frame == null) {
+            return null
+        }
+        val scaled = if (frame.width > maxWidth && frame.width > 0) {
+            val ratio = maxWidth.toFloat() / frame.width
+            val targetHeight = (frame.height * ratio).toInt().coerceAtLeast(1)
+            val resized = Bitmap.createScaledBitmap(frame, maxWidth, targetHeight, true)
+            if (resized !== frame) {
+                frame.recycle()
+            }
+            resized
+        } else {
+            frame
+        }
+        runCatching {
+            thumbFile.outputStream().use { out ->
+                scaled.compress(Bitmap.CompressFormat.JPEG, 85, out)
+            }
+        }
+        return scaled
     }
 
     /**
