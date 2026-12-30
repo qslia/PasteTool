@@ -449,7 +449,7 @@ class MainActivity : BaseActivity() {
         videoView.setMediaController(null)
         videoView.setOnClickListener { toggleVideoPlayback(videoView) }
         videoView.setOnPreparedListener { player ->
-            player.isLooping = false
+            player.isLooping = true
             videoView.start()
             scheduleVideoReveal(container, videoView)
         }
