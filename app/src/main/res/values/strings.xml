@@ -12,6 +12,11 @@
     <string name="theme_dark">Dark</string>
     <string name="theme_mori_soft">Mori Soft</string>
     <string name="theme_mori_forest">Mori Forest</string>
+    <string name="donate">Support</string>
+    <string name="donate_title">Support the author</string>
+    <string name="donate_message">If this app helps you, you can buy the author a coffee via WeChat:</string>
+    <string name="donate_hint">Scan the QR code with WeChat. On the same phone, you can screenshot this page and use WeChat Scan → Album to recognize it.</string>
+    <string name="donate_qr_description">WeChat support QR code</string>
     <string name="settings">Settings</string>
     <string name="settings_theme">Theme: %1$s</string>
     <string name="settings_font_size">Font size: %1$s</string>

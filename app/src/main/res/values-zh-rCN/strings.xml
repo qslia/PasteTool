@@ -12,6 +12,11 @@
     <string name="theme_dark">深色</string>
     <string name="theme_mori_soft">Mori Soft</string>
     <string name="theme_mori_forest">Mori Forest</string>
+    <string name="donate">赞赏</string>
+    <string name="donate_title">赞赏作者</string>
+    <string name="donate_message">如果这个应用对你有帮助，欢迎通过微信请作者喝杯咖啡：</string>
+    <string name="donate_hint">使用微信扫描二维码；同一台手机可截图后在微信「扫一扫 → 相册」中识别。</string>
+    <string name="donate_qr_description">微信赞赏码</string>
     <string name="settings">设置</string>
     <string name="settings_theme">主题：%1$s</string>
     <string name="settings_font_size">字体大小：%1$s</string>

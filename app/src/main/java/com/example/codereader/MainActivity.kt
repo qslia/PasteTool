@@ -128,11 +128,13 @@ class MainActivity : BaseActivity() {
 
         val webAdminButton = findViewById<ImageButton>(R.id.webAdminButton)
         val plusButton = findViewById<Button>(R.id.plusButton)
+        val donateButton = findViewById<ImageButton>(R.id.donateButton)
         val settingsButton = findViewById<ImageButton>(R.id.settingsButton)
 
         webAdminButton.setOnClickListener {
             startActivity(Intent(this, WebAdminActivity::class.java))
         }
+        donateButton.setOnClickListener { showDonateDialog() }
         settingsButton.setOnClickListener { showSettingsDialog() }
         sendMessageButton.setOnClickListener { sendTypedMessage() }
         plusButton.setOnClickListener { showAddMediaMenu(plusButton) }
@@ -978,6 +980,15 @@ class MainActivity : BaseActivity() {
         } else {
             value.data
         }
+    }
+
+    private fun showDonateDialog() {
+        val content = layoutInflater.inflate(R.layout.dialog_donate, null)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.donate_title)
+            .setView(content)
+            .setPositiveButton(R.string.close, null)
+            .show()
     }
 
     private fun showSettingsDialog() {

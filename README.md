@@ -45,6 +45,7 @@ Hand-drawn vector wireframes of the two sides (not screenshots):
   - Runs in a foreground service with a notification, so it keeps working when the app is in the background. Stop it from the Web Admin screen or the notification.
   - Changes made on either side appear immediately: the webpage polls the phone and the phone refreshes from a local broadcast.
   - **Copying images on the webpage**: browsers only allow writing images to the clipboard from secure contexts; over the local `http://` address the fallback selects the image and copies it (works in Chromium-based browsers), and **Save** always works.
+- **Support the author (👍 icon in the header)**: opens a themed dialog with the author's WeChat support QR code (`screenshots/zanshangma.png`, bundled in the app as `res/drawable-nodpi/zanshangma.png`) and a short note; users can scan or screenshot it to buy the author a coffee.
 - **Settings (gear icon, top right)**: the Settings dialog and its Theme / Font size / Language / Help dialogs use the selected theme's colors and surface (`MaterialAlertDialogBuilder`).
   - **Themes**: Light (default), Dark, Mori Soft, and Mori Forest; bubble colors adapt to each theme; the choice is saved across launches.
   - **Font size**: choose Small, Default, Large, or Extra large; saved across launches.
@@ -84,8 +85,9 @@ app/src/main/
 ├── assets/
 │   └── web_admin.html               # Embedded web admin page (HTML/CSS/JS)
 └── res/
-    ├── drawable/                    # Icons, bubble/input backgrounds, adaptive icon layers
-    ├── layout/                      # Screen and message bubble layouts
+    ├── drawable/                    # Icons (incl. ic_thumb_up), bubble/input backgrounds, adaptive icon layers
+    ├── drawable-nodpi/              # zanshangma.png (WeChat support QR code shown in the Support dialog)
+    ├── layout/                      # Screen, message bubble and donate dialog layouts
     ├── mipmap-*/                    # Launcher icons (legacy PNGs + adaptive icons)
     ├── values/                      # Strings (English UI), colors, themes
     ├── values-zh-rCN/               # Simplified Chinese strings

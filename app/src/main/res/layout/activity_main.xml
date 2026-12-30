@@ -32,6 +32,16 @@
             android:textStyle="bold" />
 
         <ImageButton
+            android:id="@+id/donateButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/donate"
+            android:padding="12dp"
+            android:src="@drawable/ic_thumb_up"
+            android:tint="?attr/colorOnHeader" />
+
+        <ImageButton
             android:id="@+id/settingsButton"
             android:layout_width="48dp"
             android:layout_height="48dp"
