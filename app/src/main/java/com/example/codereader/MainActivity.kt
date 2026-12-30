@@ -1,16 +1,22 @@
 package com.example.codereader
 
+import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -28,6 +34,7 @@ import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -68,6 +75,19 @@ class MainActivity : BaseActivity() {
         registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
             if (uri != null) {
                 sendImageUri(uri)
+            }
+        }
+
+    private var pendingSaveClip: Clip? = null
+
+    private val writeStoragePermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val clip = pendingSaveClip
+            pendingSaveClip = null
+            if (granted && clip != null) {
+                saveImageToGallery(clip)
+            } else if (!granted) {
+                Toast.makeText(this, R.string.storage_permission_denied, Toast.LENGTH_SHORT).show()
             }
         }
 
@@ -165,6 +185,7 @@ class MainActivity : BaseActivity() {
             val contentView = itemView.findViewById<TextView>(R.id.messageContentTextView)
             val timeView = itemView.findViewById<TextView>(R.id.messageTimeTextView)
             val copyView = itemView.findViewById<TextView>(R.id.messageCopyButton)
+            val saveView = itemView.findViewById<TextView>(R.id.messageSaveButton)
 
             val fromPhone = clip.isFromPhone
             row.gravity = if (fromPhone) Gravity.END else Gravity.START
@@ -216,6 +237,12 @@ class MainActivity : BaseActivity() {
                     }
                 }
             }
+            if (!fromPhone && clip.isImage) {
+                saveView.visibility = View.VISIBLE
+                saveView.setOnClickListener { saveImageToGallery(clip) }
+            } else {
+                saveView.visibility = View.GONE
+            }
             messageList.addView(itemView)
         }
         messageScrollView.post {
@@ -257,6 +284,125 @@ class MainActivity : BaseActivity() {
         messageInput.setText("")
         hideSendStatus()
         refreshClips()
+    }
+
+    /**
+     * Saves a received image into the phone's gallery under Pictures/PasteTool.
+     * Android 10+ uses MediaStore (no permission); Android 7-9 asks for
+     * WRITE_EXTERNAL_STORAGE and writes to the public Pictures directory.
+     */
+    private fun saveImageToGallery(clip: Clip) {
+        val fileName = clip.fileName
+        if (fileName.isNullOrEmpty()) {
+            Toast.makeText(this, R.string.image_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val sourceFile = ClipMedia.fileFor(this, fileName)
+        if (!sourceFile.exists()) {
+            Toast.makeText(this, R.string.image_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE,
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            pendingSaveClip = clip
+            writeStoragePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            return
+        }
+
+        val appContext = applicationContext
+        val extension = fileName.substringAfterLast('.', "png")
+            .takeIf { it.matches(Regex("^[a-z0-9]{1,5}$")) } ?: "png"
+        val displayName = "paste_" +
+            SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) +
+            "." + extension
+        val mimeType = clip.mimeType
+            ?.takeIf { it.startsWith("image/") }
+            ?: ClipMedia.mimeTypeForFileName(fileName)
+
+        Thread {
+            val saved = try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    saveImageWithMediaStore(appContext, sourceFile, displayName, mimeType)
+                } else {
+                    saveImageLegacy(appContext, sourceFile, displayName, mimeType)
+                }
+            } catch (e: Exception) {
+                false
+            }
+            runOnUiThread {
+                if (isFinishing || isDestroyed) {
+                    return@runOnUiThread
+                }
+                val messageRes = if (saved) R.string.image_saved else R.string.image_save_failed
+                Toast.makeText(this, messageRes, Toast.LENGTH_SHORT).show()
+            }
+        }.start()
+    }
+
+    private fun saveImageWithMediaStore(
+        context: Context,
+        sourceFile: File,
+        displayName: String,
+        mimeType: String,
+    ): Boolean {
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Images.Media.DISPLAY_NAME, displayName)
+            put(MediaStore.Images.Media.MIME_TYPE, mimeType)
+            put(
+                MediaStore.Images.Media.RELATIVE_PATH,
+                Environment.DIRECTORY_PICTURES + "/" + SAVE_ALBUM,
+            )
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        val collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        val uri = resolver.insert(collection, values) ?: return false
+        return try {
+            val output = resolver.openOutputStream(uri)
+            if (output == null) {
+                runCatching { resolver.delete(uri, null, null) }
+                return false
+            }
+            output.use { out ->
+                sourceFile.inputStream().use { input -> input.copyTo(out) }
+            }
+            val done = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+            resolver.update(uri, done, null, null)
+            true
+        } catch (e: Exception) {
+            runCatching { resolver.delete(uri, null, null) }
+            false
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun saveImageLegacy(
+        context: Context,
+        sourceFile: File,
+        displayName: String,
+        mimeType: String,
+    ): Boolean {
+        val picturesDir =
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES)
+        val albumDir = File(picturesDir, SAVE_ALBUM)
+        if (!albumDir.exists() && !albumDir.mkdirs()) {
+            return false
+        }
+        val target = File(albumDir, displayName)
+        sourceFile.inputStream().use { input ->
+            target.outputStream().use { output -> input.copyTo(output) }
+        }
+        MediaScannerConnection.scanFile(
+            context,
+            arrayOf(target.absolutePath),
+            arrayOf(mimeType),
+            null,
+        )
+        return true
     }
 
     private fun copyImageToPhoneClipboard(clip: Clip) {
@@ -500,5 +646,9 @@ class MainActivity : BaseActivity() {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    companion object {
+        private const val SAVE_ALBUM = "PasteTool"
     }
 }

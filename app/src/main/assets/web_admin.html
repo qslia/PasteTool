@@ -599,7 +599,9 @@
         });
         footer.appendChild(copyButton);
 
-        if (isImage) {
+        // Only images received from the phone need saving; images sent from this
+        // computer are already on the computer.
+        if (isImage && fromPhone) {
             var saveLink = document.createElement('a');
             saveLink.className = 'bubble-btn';
             saveLink.href = imageUrl;

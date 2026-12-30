@@ -22,7 +22,11 @@
     <string name="pick_image">Pick image</string>
     <string name="empty_chat">No messages yet.\n\nOn the computer, open Web Admin and send text from the webpage — or copy text on your phone and tap Send phone clipboard.</string>
     <string name="copy_to_phone">Copy</string>
+    <string name="save_to_phone">Save</string>
     <string name="copied_to_phone">Copied to phone clipboard</string>
+    <string name="image_saved">Image saved to Pictures/PasteTool</string>
+    <string name="image_save_failed">Could not save the image</string>
+    <string name="storage_permission_denied">Storage permission is needed to save images</string>
     <string name="clipboard_unavailable">Clipboard is not available</string>
     <string name="clipboard_empty">Phone clipboard is empty</string>
     <string name="message_required">Text is required</string>
@@ -38,7 +42,7 @@
     <string name="sent_image_to_computer">Image sent to the computer</string>
 
     <string name="home_intro_title">Welcome to Paste Tool</string>
-    <string name="home_intro_body">Share text and images between your computer and phone over Wi-Fi in a chat-style conversation.\n\n1. Tap Web Admin below and start the service.\n2. On a computer connected to the same Wi-Fi or hotspot, open the address shown (it includes an access token).\n3. Computer → phone: type or paste text in the composer on the webpage and click Send, or paste/drop an image (or use Send image). Messages and images appear in the conversation on the phone; tap Copy on a received one.\n4. Phone → computer: copy text or an image (such as a screenshot) on the phone and tap Send phone clipboard, or type a message and tap Send. You can also tap Pick image to choose a photo or screenshot from the phone. The webpage updates automatically; use Copy or Save there.\n5. Tap Font in the header to adjust the text size; the choice is saved for next time.\n6. Stop the service on the Web Admin screen or from the notification when you are done.</string>
+    <string name="home_intro_body">Share text and images between your computer and phone over Wi-Fi in a chat-style conversation.\n\n1. Tap Web Admin below and start the service.\n2. On a computer connected to the same Wi-Fi or hotspot, open the address shown (it includes an access token).\n3. Computer → phone: type or paste text in the composer on the webpage and click Send, or paste/drop an image (or use Send image). Messages and images appear in the conversation on the phone; tap Copy on a received item, or Save on a received image to keep it in Pictures/PasteTool.\n4. Phone → computer: copy text or an image (such as a screenshot) on the phone and tap Send phone clipboard, or type a message and tap Send. You can also tap Pick image to choose a photo or screenshot from the phone. The webpage updates automatically; use Copy or Save there.\n5. Tap Font in the header to adjust the text size; the choice is saved for next time.\n6. Stop the service on the Web Admin screen or from the notification when you are done.</string>
 
     <string name="web_admin">Web Admin</string>
     <string name="web_admin_running">Service running</string>
