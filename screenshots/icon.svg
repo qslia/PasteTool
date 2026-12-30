@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 108 108">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7C4DFF"/>
+      <stop offset="0.55" stop-color="#5124C6"/>
+      <stop offset="1" stop-color="#3700B3"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="108" height="108" rx="24" fill="url(#bg)"/>
+  <!-- clipboard body -->
+  <path d="M40,32 H68 A7,7 0 0 1 75,39 V75 A7,7 0 0 1 68,82 H40 A7,7 0 0 1 33,75 V39 A7,7 0 0 1 40,32 Z"
+        fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- clip -->
+  <path d="M46,32 V27 A5,5 0 0 1 51,22 H57 A5,5 0 0 1 62,27 V32"
+        fill="none" stroke="#5FE7D6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- text lines -->
+  <path d="M43,48 H65" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M43,59 H65" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+  <path d="M43,70 H58" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/>
+</svg>

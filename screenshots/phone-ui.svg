@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 820" width="400" height="820">
+  <defs>
+    <clipPath id="screenClip">
+      <rect x="32" y="22" width="336" height="776" rx="34"/>
+    </clipPath>
+  </defs>
+
+  <!-- phone body -->
+  <rect x="20" y="10" width="360" height="800" rx="46" fill="#1f1f24"/>
+  <rect x="26" y="16" width="348" height="788" rx="42" fill="#0f0f12"/>
+  <rect x="32" y="22" width="336" height="776" rx="34" fill="#ffffff"/>
+
+  <g clip-path="url(#screenClip)" font-family="Arial, Helvetica, sans-serif">
+    <!-- header -->
+    <rect x="32" y="22" width="336" height="80" fill="#3700B3"/>
+    <text x="54" y="72" font-size="21" font-weight="bold" fill="#ffffff">Paste Tool</text>
+
+    <!-- gear (settings) left of wifi -->
+    <g transform="translate(300,62)" fill="none" stroke="#ffffff" stroke-width="1.7" stroke-linecap="round">
+      <circle r="4"/>
+      <path d="M0,-8 V-6 M0,6 V8 M-8,0 H-6 M6,0 H8 M-5.6,-5.6 L-4.2,-4.2 M4.2,4.2 L5.6,5.6 M-5.6,5.6 L-4.2,4.2 M4.2,-4.2 L5.6,-5.6"/>
+    </g>
+    <!-- wifi (web admin) right of gear -->
+    <g transform="translate(336,63)" fill="none" stroke="#ffffff" stroke-width="1.8" stroke-linecap="round">
+      <path d="M-9,-2 A12,12 0 0 1 9,-2"/>
+      <path d="M-5.5,2 A7.5,7.5 0 0 1 5.5,2"/>
+      <circle cx="0" cy="6" r="1.6" fill="#ffffff" stroke="none"/>
+    </g>
+
+    <!-- conversation background -->
+    <rect x="32" y="102" width="336" height="696" fill="#f7f7fb"/>
+
+    <!-- incoming video message from computer (thumbnail preview) -->
+    <rect x="46" y="110" width="232" height="152" rx="16" fill="#ededf5"/>
+    <text x="58" y="128" font-size="10" font-weight="bold" fill="#222222">Computer</text>
+    <rect x="58" y="136" width="208" height="88" rx="8" fill="#232334"/>
+    <circle cx="162" cy="180" r="17" fill="#000000" fill-opacity="0.55"/>
+    <path d="M156,172 L172,180 L156,188 Z" fill="#ffffff"/>
+    <rect x="188" y="204" width="72" height="14" rx="7" fill="#000000" fill-opacity="0.6"/>
+    <text x="194" y="214" font-size="8" fill="#ffffff">0:12 · 2.3 MB</text>
+    <text x="58" y="250" font-size="9" fill="#666666">10:24</text>
+    <text x="150" y="250" font-size="9" font-weight="bold" fill="#6200ee">Copy</text>
+    <text x="182" y="250" font-size="9" font-weight="bold" fill="#6200ee">Save</text>
+    <text x="213" y="250" font-size="9" font-weight="bold" fill="#6200ee">Full screen</text>
+
+    <!-- outgoing text message from phone -->
+    <rect x="176" y="276" width="160" height="66" rx="16" fill="#6200ee"/>
+    <text x="190" y="296" font-size="10" font-weight="bold" fill="#ffffff">Phone</text>
+    <text x="190" y="314" font-size="13" fill="#ffffff">Sent from my phone</text>
+    <text x="190" y="331" font-size="9" fill="#ffffff" fill-opacity="0.72">10:25</text>
+
+    <!-- incoming text message from computer -->
+    <rect x="46" y="356" width="190" height="68" rx="16" fill="#ededf5"/>
+    <text x="58" y="374" font-size="10" font-weight="bold" fill="#222222">Computer</text>
+    <text x="58" y="392" font-size="13" fill="#222222">Meeting at 3 pm</text>
+    <text x="58" y="410" font-size="9" fill="#666666">10:26</text>
+    <text x="104" y="410" font-size="9" font-weight="bold" fill="#6200ee">Copy</text>
+
+    <!-- + popup menu -->
+    <rect x="212" y="562" width="128" height="92" rx="10" fill="#000000" fill-opacity="0.10"/>
+    <rect x="208" y="556" width="128" height="92" rx="10" fill="#ffffff" stroke="#e0e0e0"/>
+    <text x="224" y="588" font-size="13" fill="#222222">Pick image</text>
+    <line x1="220" y1="600" x2="324" y2="600" stroke="#f0f0f0"/>
+    <text x="224" y="628" font-size="13" fill="#222222">Pick video</text>
+
+    <!-- composer -->
+    <rect x="32" y="660" width="336" height="138" fill="#ffffff"/>
+    <line x1="32" y1="660" x2="368" y2="660" stroke="#ececef"/>
+    <rect x="44" y="690" width="182" height="48" rx="12" fill="#f2f2f8" stroke="#e2e2ea"/>
+    <text x="58" y="719" font-size="13" fill="#8a8a93">Type a message…</text>
+    <rect x="234" y="690" width="62" height="48" rx="10" fill="#6200ee"/>
+    <text x="265" y="720" text-anchor="middle" font-size="14" fill="#ffffff">Send</text>
+    <rect x="302" y="690" width="44" height="48" rx="10" fill="#6200ee"/>
+    <text x="324" y="723" text-anchor="middle" font-size="22" fill="#ffffff">+</text>
+  </g>
+
+  <!-- notch and home indicator -->
+  <rect x="160" y="30" width="80" height="20" rx="10" fill="#0f0f12"/>
+  <rect x="160" y="786" width="80" height="4" rx="2" fill="#cccccc"/>
+</svg>

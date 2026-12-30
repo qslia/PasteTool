@@ -1,9 +1,22 @@
 # Paste Tool
 
+<img src="screenshots/icon.svg" width="128" alt="Paste Tool app icon">
+
 A chat-style, two-way clipboard bridge for text, images and videos between your phone and a computer on the same Wi-Fi network — no account, no cloud.
 
 - **Computer → phone**: send text, an image or a video from the computer webpage; it appears as an incoming bubble in the phone conversation, where you tap **Copy** or **Save** (and tap images/videos to open them).
 - **Phone → computer**: type a message in the phone composer, or tap the **+** button next to **Send** and choose **Pick image** / **Pick video** to send media from the phone; it appears automatically in the webpage conversation, where you click **Copy** or **Save**.
+
+## UI Sketches
+
+Hand-drawn vector wireframes of the two sides (not screenshots):
+
+<table>
+<tr>
+<td align="center" valign="top"><img src="screenshots/phone-ui.svg" width="280" alt="Phone UI sketch"><br><sub>Phone app: chat bubbles, video thumbnail, + media menu, composer</sub></td>
+<td align="center" valign="top"><img src="screenshots/webpage-ui.svg" width="700" alt="Webpage UI sketch"><br><sub>Webpage: language switch, conversation, inline video/image bubbles, composer</sub></td>
+</tr>
+</table>
 
 ## Features
 
