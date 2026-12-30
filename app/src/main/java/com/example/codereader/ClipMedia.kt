@@ -3,7 +3,10 @@ package com.example.codereader
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.media.MediaMetadataRetriever
 import java.io.File
+import java.io.InputStream
+import java.util.Locale
 import java.util.UUID
 
 data class SavedImage(
@@ -13,17 +16,45 @@ data class SavedImage(
     val height: Int,
 )
 
+data class SavedVideo(
+    val fileName: String,
+    val mimeType: String,
+    val width: Int,
+    val height: Int,
+    val durationMs: Long,
+    val sizeBytes: Long,
+)
+
 /**
- * Stores images shared through Paste Tool in the app's private files directory
- * (`filesDir/media`). Images are returned to the webpage through the token-protected
- * media endpoint and copied to the phone clipboard through the FileProvider.
+ * Stores images and videos shared through Paste Tool in the app's private files
+ * directory (`filesDir/media`). Media is returned to the webpage through the
+ * token-protected media endpoint and copied to the phone clipboard through the
+ * FileProvider.
  */
 object ClipMedia {
     const val MAX_IMAGE_BYTES = 10 * 1024 * 1024
+    const val MAX_VIDEO_BYTES = 100 * 1024 * 1024
     private const val MEDIA_DIR_NAME = "media"
     private const val MAX_SERVED_FILE_NAME_LENGTH = 120
 
     private val fileNamePattern = Regex("^[A-Za-z0-9][A-Za-z0-9_.-]*$")
+
+    private val heifBrands = setOf(
+        "heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs",
+        "heif", "mif1", "msf1", "avif", "avis",
+    )
+
+    private val videoExtensions = mapOf(
+        "video/mp4" to "mp4",
+        "video/webm" to "webm",
+        "video/quicktime" to "mov",
+        "video/x-matroska" to "mkv",
+        "video/matroska" to "mkv",
+        "video/3gpp" to "3gp",
+        "video/x-msvideo" to "avi",
+        "video/avi" to "avi",
+        "video/x-m4v" to "m4v",
+    )
 
     fun mediaDir(context: Context): File {
         val dir = File(context.applicationContext.filesDir, MEDIA_DIR_NAME)
@@ -90,6 +121,99 @@ object ClipMedia {
     }
 
     /**
+     * Streams a video from [input] into the media directory (up to [maxBytes]) and reads
+     * its metadata with [MediaMetadataRetriever]. Throws IllegalArgumentException with a
+     * user-readable message when the video is too large or not playable.
+     */
+    fun saveVideo(
+        context: Context,
+        input: InputStream,
+        mimeHint: String? = null,
+        maxBytes: Int = MAX_VIDEO_BYTES,
+    ): SavedVideo {
+        val dir = mediaDir(context)
+        val tempFile = File(dir, "upload_${UUID.randomUUID()}.tmp")
+        var total = 0L
+        try {
+            tempFile.outputStream().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) {
+                        break
+                    }
+                    total += read
+                    if (total > maxBytes) {
+                        throw IllegalArgumentException(
+                            "Video is too large (max ${maxBytes / (1024 * 1024)} MB)"
+                        )
+                    }
+                    output.write(buffer, 0, read)
+                }
+            }
+            require(total > 0L) { "Video is empty" }
+            return finalizeVideo(context, tempFile, total, mimeHint)
+        } catch (e: Exception) {
+            tempFile.delete()
+            throw e
+        }
+    }
+
+    private fun finalizeVideo(
+        context: Context,
+        tempFile: File,
+        sizeBytes: Long,
+        mimeHint: String?,
+    ): SavedVideo {
+        val retriever = MediaMetadataRetriever()
+        val duration: Long
+        val width: Int
+        val height: Int
+        try {
+            retriever.setDataSource(tempFile.absolutePath)
+            duration = retriever
+                .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull() ?: 0L
+            width = retriever
+                .extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)
+                ?.toIntOrNull() ?: 0
+            height = retriever
+                .extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)
+                ?.toIntOrNull() ?: 0
+        } catch (e: Exception) {
+            throw IllegalArgumentException("Not a valid video", e)
+        } finally {
+            runCatching { retriever.release() }
+        }
+        // Some containers/codecs do not expose every metadata key; accept the file if
+        // at least one of duration or dimensions was read.
+        if (duration <= 0L && width <= 0 && height <= 0) {
+            throw IllegalArgumentException("Not a valid video")
+        }
+        val mime = mimeHint
+            ?.substringBefore(';')
+            ?.trim()
+            ?.lowercase(Locale.ROOT)
+            ?.takeIf { it.startsWith("video/") }
+            ?: "video/mp4"
+        val ext = videoExtensions[mime] ?: "mp4"
+        val fileName = "vid_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}.$ext"
+        val target = File(mediaDir(context), fileName)
+        if (!tempFile.renameTo(target)) {
+            tempFile.copyTo(target, overwrite = true)
+            tempFile.delete()
+        }
+        return SavedVideo(
+            fileName = fileName,
+            mimeType = mime,
+            width = width,
+            height = height,
+            durationMs = duration,
+            sizeBytes = sizeBytes,
+        )
+    }
+
+    /**
      * Decodes a stored image scaled down so neither side exceeds [maxDimension] pixels,
      * keeping memory use small for large screenshots.
      */
@@ -121,8 +245,9 @@ object ClipMedia {
     }
 
     /**
-     * Checks common image signatures (PNG, JPEG, GIF, BMP, WebP, HEIF/HEIC) so images
-     * can still be recognized when a clipboard reports a generic or missing MIME type.
+     * Checks common image signatures (PNG, JPEG, GIF, BMP, WebP, HEIF/HEIC, AVIF) so
+     * images can still be recognized when a clipboard reports a generic or missing MIME
+     * type.
      */
     fun looksLikeImage(header: ByteArray): Boolean {
         if (header.size < 2) {
@@ -154,16 +279,47 @@ object ClipMedia {
             if (riff == "RIFF" && webp == "WEBP") {
                 return true
             }
-            val ftyp = String(header, 4, 4, Charsets.US_ASCII)
-            if (ftyp == "ftyp") {
-                return true
+            val box = String(header, 4, 4, Charsets.US_ASCII)
+            if (box == "ftyp") {
+                val brand = String(header, 8, 4, Charsets.US_ASCII).lowercase(Locale.ROOT)
+                if (brand in heifBrands) {
+                    return true
+                }
             }
         }
         return false
     }
 
+    /**
+     * Checks common video container signatures (MP4/MOV/3GP, WebM/Matroska, AVI).
+     */
+    fun looksLikeVideo(header: ByteArray): Boolean {
+        if (header.size < 12) {
+            return false
+        }
+        // WebM / Matroska: EBML header.
+        if (header[0] == 0x1A.toByte() &&
+            header[1] == 0x45.toByte() &&
+            header[2] == 0xDF.toByte() &&
+            header[3] == 0xA3.toByte()
+        ) {
+            return true
+        }
+        // AVI: RIFF....AVI
+        val riff = String(header, 0, 4, Charsets.US_ASCII)
+        if (riff == "RIFF" && String(header, 8, 4, Charsets.US_ASCII) == "AVI ") {
+            return true
+        }
+        // MP4 / MOV / 3GP / M4V: ....ftyp box (but not HEIF/AVIF images).
+        val box = String(header, 4, 4, Charsets.US_ASCII)
+        if (box == "ftyp" && !looksLikeImage(header)) {
+            return true
+        }
+        return false
+    }
+
     fun mimeTypeForFileName(fileName: String): String = when (
-        fileName.substringAfterLast('.', "").lowercase()
+        fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)
     ) {
         "png" -> "image/png"
         "jpg", "jpeg" -> "image/jpeg"
@@ -171,10 +327,16 @@ object ClipMedia {
         "gif" -> "image/gif"
         "bmp" -> "image/bmp"
         "heic", "heif" -> "image/heic"
+        "mp4", "m4v" -> "video/mp4"
+        "webm" -> "video/webm"
+        "mov" -> "video/quicktime"
+        "mkv" -> "video/x-matroska"
+        "3gp" -> "video/3gpp"
+        "avi" -> "video/x-msvideo"
         else -> "application/octet-stream"
     }
 
-    private fun extensionForMime(mime: String): String = when (mime.lowercase()) {
+    private fun extensionForMime(mime: String): String = when (mime.lowercase(Locale.ROOT)) {
         "image/png" -> "png"
         "image/jpeg", "image/jpg" -> "jpg"
         "image/webp" -> "webp"

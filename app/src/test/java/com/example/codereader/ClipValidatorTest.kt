@@ -65,5 +65,44 @@ class ClipValidatorTest {
         )
         assertTrue(image.isImage)
         assertFalse(image.isFromPhone)
+
+        val video = Clip(
+            content = "",
+            source = Clip.SOURCE_PHONE,
+            type = Clip.TYPE_VIDEO,
+            fileName = "vid_test.mp4",
+            mimeType = "video/mp4",
+            width = 1080,
+            height = 1920,
+            durationMs = 12_345L,
+            sizeBytes = 2_000_000L,
+        )
+        assertTrue(video.isVideo)
+        assertFalse(video.isImage)
+        assertTrue(video.isFromPhone)
+    }
+
+    @Test
+    fun recognizesImageAndVideoSignatures() {
+        val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A)
+        assertTrue(ClipMedia.looksLikeImage(png))
+        assertFalse(ClipMedia.looksLikeVideo(png))
+
+        val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE0.toByte(), 0, 0, 0, 0, 0, 0, 0, 0)
+        assertTrue(ClipMedia.looksLikeImage(jpeg))
+
+        val mp4 = "0000ftypisom".toByteArray(Charsets.US_ASCII)
+        assertTrue(ClipMedia.looksLikeVideo(mp4))
+        assertFalse(ClipMedia.looksLikeImage(mp4))
+
+        val heic = "0000ftypheic".toByteArray(Charsets.US_ASCII)
+        assertTrue(ClipMedia.looksLikeImage(heic))
+        assertFalse(ClipMedia.looksLikeVideo(heic))
+
+        val webm = byteArrayOf(0x1A, 0x45, 0xDF.toByte(), 0xA3.toByte(), 0, 0, 0, 0, 0, 0, 0, 0)
+        assertTrue(ClipMedia.looksLikeVideo(webm))
+
+        val avi = "RIFF0000AVI ".toByteArray(Charsets.US_ASCII)
+        assertTrue(ClipMedia.looksLikeVideo(avi))
     }
 }

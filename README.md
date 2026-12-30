@@ -1,24 +1,26 @@
 # Paste Tool
 
-A chat-style, two-way clipboard bridge for text and images between your phone and a computer on the same Wi-Fi network — no account, no cloud.
+A chat-style, two-way clipboard bridge for text, images and videos between your phone and a computer on the same Wi-Fi network — no account, no cloud.
 
-- **Computer → phone**: send text or an image from the computer webpage; it appears as an incoming bubble in the phone conversation, where you tap **Copy** (or **Save** on the webpage).
-- **Phone → computer**: copy text or an image (such as a screenshot) on the phone and tap **Send phone clipboard**, or type a message in the phone composer; it appears automatically in the webpage conversation, where you click **Copy** or **Save**.
+- **Computer → phone**: send text, an image or a video from the computer webpage; it appears as an incoming bubble in the phone conversation, where you tap **Copy** or **Save** (and tap images/videos to open them).
+- **Phone → computer**: copy text or an image (such as a screenshot) on the phone and tap **Send phone clipboard**, tap **Pick image** / **Pick video**, or type a message in the phone composer; it appears automatically in the webpage conversation, where you click **Copy** or **Save**.
 
 ## Features
 
 - **Conversation on the phone**:
-  - Chat bubbles show the sender name (**Phone** or **Computer**): messages sent from this phone are on the right (accent color); messages sent from the computer are on the left. Text bubbles have a **Copy** action; received image bubbles have **Copy** (puts the image on the phone clipboard through a `FileProvider` URI) and **Save** (writes the image to the phone gallery under `Pictures/PasteTool`). On Android 10+ saving uses `MediaStore` with no permission; on Android 7–9 it asks for storage permission. Images are named `paste_YYYYMMDD_HHmmss.<ext>`.
-  - **Composer at the bottom**: type a message and tap **Send**, tap **Send phone clipboard** to send whatever is currently on the phone clipboard (text or an image/screenshot), or tap **Pick image** to choose a photo/screenshot with the system picker. Duplicate guard when text equals the latest message.
-  - **Images**: images are stored privately in the app, shown as scaled previews in the chat, and removed from storage when the message is deleted. Maximum image size is 10 MB. Clipboard image detection checks every clip item (URI, Intent stream, clip MIME types, the content resolver's MIME type and common image file signatures), so it also handles clipboards that report generic MIME types; if a phone's clipboard image cannot be read by third-party apps, **Pick image** is the fallback.
+  - Chat bubbles show the sender name (**Phone** or **Computer**): messages sent from this phone are on the right (accent color); messages sent from the computer are on the left. Text bubbles have a **Copy** action; received image/video bubbles have **Copy** (puts the file on the phone clipboard through a `FileProvider` URI) and **Save** (writes it to the phone gallery under `Pictures/PasteTool` for images or `Movies/PasteTool` for videos). On Android 10+ saving uses `MediaStore` with no permission; on Android 7–9 it asks for storage permission. Saved files are named `paste_YYYYMMDD_HHmmss.<ext>`.
+  - **Composer at the bottom**: type a message and tap **Send**, tap **Send phone clipboard** to send whatever is currently on the phone clipboard (text, an image, or a video), or tap **Pick image** / **Pick video** to choose with the system picker. Duplicate guard when text equals the latest message.
+  - **Images**: stored privately in the app, shown as scaled previews in the chat, and removed from storage when the message is deleted. Maximum image size is 10 MB. Clipboard image detection checks every clip item (URI, Intent stream, clip MIME types, the content resolver's MIME type and common image file signatures), so it also handles clipboards that report generic MIME types; if a phone's clipboard image cannot be read by third-party apps, **Pick image** is the fallback.
+  - **Videos**: stored privately in the app, shown as a tappable video card in the chat (title, duration and file size), and removed from storage when the message is deleted. Maximum video size is 100 MB; videos are validated with Android's `MediaMetadataRetriever` (playable MP4/MOV/WebM/MKV/3GP/AVI depending on the phone's codecs) when sent or received.
   - **Full-screen image viewer**: tap any image bubble to open it full screen (dark background, sender shown in the top bar). Pinch to zoom, double-tap to toggle between fit and 2.5× zoom, drag to pan, Back or the arrow to close. The screen stays on while viewing.
+  - **Full-screen video player**: tap any video bubble to open it full screen in `VideoPlayerActivity` with standard playback controls; playback position is kept across rotation/pause, playback errors show a message, and the screen stays on while playing.
   - Auto-scrolls to the newest message; timestamps shown as `HH:mm` today, `MM-dd HH:mm` for older messages; line breaks and indentation are preserved.
   - Keyboard-aware layout (composer stays above the soft keyboard).
 - **Web Admin over Wi-Fi** (computer browser):
   - Tap **Web Admin** on the phone to start the embedded HTTP server (NanoHTTPD) and show a URL with an access token.
-  - **Conversation view**: live chat thread (auto-refreshes every 1.5 s) showing both text and image messages with sender names (**Phone** / **Computer**); messages from the phone appear on the left, messages sent from the computer on the right.
-  - Every text bubble has **Copy** (uses an `execCommand('copy')` fallback so it works over the local `http://` address) and **Delete**. Image bubbles have **Copy** (best effort, see below), **Save** (downloads the image) and **Delete** — except images sent from this computer, which only have **Copy** and **Delete** because they already exist on the computer. Clicking an image opens it full size. **Clear all** empties the conversation.
-  - **Composer** at the bottom: type or paste text and click **Send to phone** (or Ctrl+Enter); send an image by pasting it anywhere on the page, dragging and dropping it, or clicking **Send image**. Images are limited to 10 MB.
+  - **Conversation view**: live chat thread (auto-refreshes every 1.5 s) showing text, image and video messages with sender names (**Phone** / **Computer**); messages from the phone appear on the left, messages sent from the computer on the right.
+  - Every text bubble has **Copy** (uses an `execCommand('copy')` fallback so it works over the local `http://` address) and **Delete**. Image bubbles have **Copy** (best effort, see below), **Save** (downloads the image) and **Delete** — except images sent from this computer, which only have **Copy** and **Delete** because they already exist on the computer. Clicking an image opens it full size. Video bubbles have an inline HTML5 `<video>` player with controls and **Delete**; videos sent from the phone also have **Save** (download), while videos sent from this computer only have **Delete**. **Clear all** empties the conversation.
+  - **Composer** at the bottom: type or paste text and click **Send to phone** (or Ctrl+Enter); send an image or video by pasting it anywhere on the page, dragging and dropping it, or clicking **Send image** / **Send video**. Images are limited to 10 MB and videos to 100 MB.
   - Every request requires the token from the URL; requests without a valid token receive `401`.
   - Runs in a foreground service with a notification, so it keeps working when the app is in the background. Stop it from the Web Admin screen or the notification.
   - Changes made on either side appear immediately: the webpage polls the phone and the phone refreshes from a local broadcast.
@@ -31,8 +33,9 @@ A chat-style, two-way clipboard bridge for text and images between your phone an
 
 | Screen | Purpose |
 | --- | --- |
-| `MainActivity` | Paste Tool chat: text/image bubbles, Copy/Save on received messages, composer, Send phone clipboard, Pick image |
-| `ImageViewerActivity` | Full-screen image viewer with pinch/double-tap zoom and drag-to-pan |
+| `MainActivity` | Paste Tool chat: text/image/video bubbles, Copy/Save on received messages, composer, Send phone clipboard, Pick image, Pick video |
+| `ImageViewerActivity` / `ZoomImageView` | Full-screen image viewer with pinch/double-tap zoom and drag-to-pan |
+| `VideoPlayerActivity` | Full-screen video player with playback controls |
 | `WebAdminActivity` | Start/stop the local web admin server and show/copy its URL |
 
 ## Project Structure
@@ -42,10 +45,13 @@ app/src/main/
 ├── java/com/example/codereader/
 │   ├── BaseActivity.kt              # Applies the saved font size to all activities
 │   ├── MainActivity.kt              # Paste Tool chat UI: bubbles, composer, clipboard actions
-│   ├── Clip.kt                      # Clip model (text/image), clipboard text validation
+│   ├── ImageViewerActivity.kt       # Full-screen image viewer
+│   ├── ZoomImageView.kt             # Pinch/double-tap zoom and pan image view
+│   ├── VideoPlayerActivity.kt       # Full-screen video player
+│   ├── Clip.kt                      # Clip model (text/image/video), clipboard text validation
 │   ├── ClipDbHelper.kt              # SQLite schema and queries for clips
-│   ├── ClipMedia.kt                 # Stores/decodes shared images in filesDir/media
-│   ├── WebAdminServer.kt            # NanoHTTPD server: web page + clip/image API
+│   ├── ClipMedia.kt                 # Stores/validates/decodes shared images and videos in filesDir/media
+│   ├── WebAdminServer.kt            # NanoHTTPD server: web page + clip/media API (range requests)
 │   ├── WebAdminServerManager.kt     # Server lifecycle, Wi-Fi IP, token, URL
 │   ├── WebAdminService.kt           # Foreground service keeping server alive
 │   ├── WebAdminActivity.kt          # Start/stop screen with URL and copy button
@@ -73,12 +79,13 @@ Every request must include `?token=<token>`.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/` | Web admin page (HTML/CSS/JS) |
-| `GET` | `/api/clips` | All stored clips, newest first (up to 200); each has `id`, `content`, `source`, `createdAt`, `type` (`text` or `image`) and, for images, `mimeType`, `width`, `height`, `imageUrl` |
+| `GET` | `/api/clips` | All stored clips, newest first (up to 200); each has `id`, `content`, `source`, `createdAt`, `type` (`text`, `image` or `video`); images also have `mimeType`, `width`, `height`, `imageUrl`; videos also have `mimeType`, `width`, `height`, `durationMs`, `sizeBytes`, `mediaUrl` |
 | `POST` | `/api/clips` | Send text from the computer to the phone: `{ "content": "..." }`; stored with `source: "computer"` |
 | `POST` | `/api/clips/image` | Send an image from the computer to the phone: raw image bytes as the request body with `Content-Type: image/*` (max 10 MB); stored with `source: "computer"` |
-| `GET` | `/api/media/{fileName}` | Download/picture a stored image (requires token) |
-| `DELETE` | `/api/clips?source=phone\|computer` | Clear clips from one side (and their image files); omit `source` to clear all |
-| `DELETE` | `/api/clips/{id}` | Delete one clip (and its image file) |
+| `POST` | `/api/clips/video` | Send a video from the computer to the phone: raw video bytes as the request body with `Content-Type: video/*` (max 100 MB, streamed to disk); stored with `source: "computer"` |
+| `GET` | `/api/media/{fileName}` | Download/stream a stored image or video (requires token). Supports HTTP `Range` (`206 Partial Content`, `416` for invalid ranges, `Accept-Ranges: bytes`) so webpage videos can seek |
+| `DELETE` | `/api/clips?source=phone\|computer` | Clear clips from one side (and their media files); omit `source` to clear all |
+| `DELETE` | `/api/clips/{id}` | Delete one clip (and its media file) |
 
 Example clips returned by `GET /api/clips`:
 
@@ -101,6 +108,19 @@ Example clips returned by `GET /api/clips`:
     "width": 1080,
     "height": 2400,
     "imageUrl": "/api/media/img_1798631099999_ab12cd34.png"
+  },
+  {
+    "id": 5,
+    "content": "",
+    "source": "computer",
+    "createdAt": 1798631123456,
+    "type": "video",
+    "mimeType": "video/mp4",
+    "width": 1280,
+    "height": 720,
+    "durationMs": 15234,
+    "sizeBytes": 5242880,
+    "mediaUrl": "/api/media/vid_1798631123456_ef56gh78.mp4"
   }
 ]
 ```
@@ -110,11 +130,12 @@ Behavior and errors:
 - Text `content` is required for `POST /api/clips` and may be multiline; line endings are normalized to `\n`, and indentation/blank lines are kept exactly. Maximum length is 500,000 characters.
 - `source` is `"phone"` for clips sent from the phone app and `"computer"` for clips sent from the webpage.
 - Image uploads are validated by decoding their dimensions with Android's `BitmapFactory`; empty, corrupt or oversized files return `400` (for example `Not a valid image`, `Image is too large (max 10 MB)`). Images are stored in the app's private `filesDir/media` directory.
-- Image `imageUrl` values are relative paths; append `?token=<token>` (the webpage does this automatically) to load them.
+- Video uploads are streamed to disk and validated with Android's `MediaMetadataRetriever` (width, height, duration); empty, corrupt or oversized files return `400` (for example `Not a valid video`, `Video is too large (max 100 MB)`). Videos are stored in the same private `filesDir/media` directory.
+- Image `imageUrl` and video `mediaUrl` values are relative paths; append `?token=<token>` (the webpage does this automatically) to load them.
 - `createdAt` is epoch milliseconds; the webpage formats it for display.
-- JSON request bodies are limited to 1 MB; image uploads to 10 MB.
+- JSON request bodies are limited to 1 MB; image uploads to 10 MB; video uploads to 100 MB.
 - Invalid input returns `400` with `{ "success": false, "error": "..." }` (for example `Text is required`).
-- Missing IDs/image files return `404`; missing or wrong token returns `401`; unknown routes return `404`.
+- Missing IDs/media files return `404`; missing or wrong token returns `401`; unknown routes return `404`.
 
 ## Tech Stack
 
@@ -123,8 +144,9 @@ Behavior and errors:
 - SQLite via `SQLiteOpenHelper`
 - AppCompat + Material Components
 - ConstraintLayout
-- AndroidX `FileProvider` (shares stored images with the phone clipboard)
-- NanoHTTPD (embedded local web server)
+- AndroidX `FileProvider` (shares stored images/videos with the phone clipboard)
+- `VideoView` + `MediaController` for video playback; `MediaMetadataRetriever` for video metadata
+- NanoHTTPD (embedded local web server, with HTTP Range support for media)
 - JUnit for unit tests
 
 ## Permissions
@@ -135,36 +157,38 @@ Behavior and errors:
 | `ACCESS_NETWORK_STATE` | Network state access for the local server |
 | `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_SPECIAL_USE` | Keep the web admin server running in the background with a notification |
 | `POST_NOTIFICATIONS` | Show the foreground service notification (Android 13+) |
-| `WRITE_EXTERNAL_STORAGE` (max SDK 28) | Save received images to `Pictures/PasteTool` on Android 7–9; not requested on Android 10+ |
+| `WRITE_EXTERNAL_STORAGE` (max SDK 28) | Save received images/videos to `Pictures/PasteTool` / `Movies/PasteTool` on Android 7–9; not requested on Android 10+ |
 
-`WebAdminActivity` and `WebAdminService` are not exported; they are only started from within the app.
+`WebAdminActivity`, `WebAdminService`, `ImageViewerActivity` and `VideoPlayerActivity` are not exported; they are only started from within the app.
 
-A non-exported `FileProvider` (`<applicationId>.fileprovider`) exposes only the app's `filesDir/media` directory so image clips can be placed on the phone clipboard as `content://` URIs. No extra storage permission is needed because images stay in app-private storage.
+A non-exported `FileProvider` (`<applicationId>.fileprovider`) exposes only the app's `filesDir/media` directory so image and video clips can be placed on the phone clipboard as `content://` URIs. No extra storage permission is needed because media stays in app-private storage.
 
 ## Database
 
-Database name: `paste_tool.db` (version 2)
+Database name: `paste_tool.db` (version 3)
 
 Table `clips`:
 
 | Column | Type | Notes |
 | --- | --- | --- |
 | `id` | INTEGER PRIMARY KEY | Continuous `1..N` numbering |
-| `content` | TEXT NOT NULL | Text for text clips; empty string for image clips |
+| `content` | TEXT NOT NULL | Text for text clips; empty string for media clips |
 | `source` | TEXT NOT NULL | `phone` or `computer` |
 | `created_at` | INTEGER NOT NULL | Epoch milliseconds; indexed |
-| `type` | TEXT NOT NULL | `text` (default) or `image` |
-| `file_name` | TEXT | Image file name inside `filesDir/media` (NULL for text) |
-| `mime_type` | TEXT | Image mime type (NULL for text) |
-| `width` | INTEGER NOT NULL | Image width in pixels (0 for text) |
-| `height` | INTEGER NOT NULL | Image height in pixels (0 for text) |
+| `type` | TEXT NOT NULL | `text` (default), `image` or `video` |
+| `file_name` | TEXT | Media file name inside `filesDir/media` (NULL for text) |
+| `mime_type` | TEXT | Media mime type (NULL for text) |
+| `width` | INTEGER NOT NULL | Media width in pixels (0 for text) |
+| `height` | INTEGER NOT NULL | Media height in pixels (0 for text) |
+| `duration_ms` | INTEGER NOT NULL | Video duration in milliseconds (0 for text/images) |
+| `size_bytes` | INTEGER NOT NULL | Stored media size in bytes (0 for text) |
 
-Migration: version 2 adds `type`, `file_name`, `mime_type`, `width` and `height`; existing text clips become `type = 'text'`.
+Migrations: version 2 adds `type`, `file_name`, `mime_type`, `width` and `height` (existing text clips become `type = 'text'`); version 3 adds `duration_ms` and `size_bytes`.
 
 Clipboard access notes:
 
-- Reading the phone clipboard happens only when you tap **Send phone clipboard** while the app is in the foreground (required on Android 10+). Text clips are sent as before; if the clipboard holds an image (for example a screenshot), the image is read, validated and sent.
-- Copying text to the phone clipboard uses `ClipData.newPlainText`. Copying a received image puts a `FileProvider` `content://` URI on the clipboard with `ClipData.newUri`, so other apps can paste the image; if a particular app does not accept clipboard images, save the image from the webpage instead.
+- Reading the phone clipboard happens only when you tap **Send phone clipboard** while the app is in the foreground (required on Android 10+). Text clips are sent as text; if the clipboard holds an image or video (for example a screenshot), the media is read, validated and sent.
+- Copying text to the phone clipboard uses `ClipData.newPlainText`. Copying a received image/video puts a `FileProvider` `content://` URI on the clipboard with `ClipData.newUri`, so other apps can paste it; if a particular app does not accept clipboard media, save it from the gallery/webpage instead.
 - On Android 13+ the system shows its own copy confirmation; on Android 12+ the system may also show a toast when the app reads the clipboard, which is expected.
 
 ## Build and Run
@@ -202,9 +226,10 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 3. On a computer connected to the same Wi-Fi or hotspot, open that URL in a browser.
 4. **Computer → phone (text)**: type or paste text into the composer on the webpage and click **Send to phone**. The message appears on the right side of the webpage conversation; on the phone it appears as an incoming bubble on the left — tap **Copy** on it, then paste anywhere on the phone.
 5. **Computer → phone (image)**: paste an image (Ctrl+V) anywhere on the webpage, drag and drop it, or click **Send image**. On the phone it appears as an image bubble; tap the image to view it full screen (pinch or double-tap to zoom, drag to pan), **Copy** to put the image on the phone clipboard, or **Save** to save it to the gallery (`Pictures/PasteTool`).
-6. **Phone → computer (text)**: copy text on the phone in any app, open Paste Tool, and tap **Send phone clipboard** (or type a message in the composer and tap **Send**). The webpage conversation updates automatically; click **Copy** on the message (or **Delete** / **Clear all**) and paste anywhere on the computer.
-7. **Phone → computer (image)**: copy an image or screenshot on the phone, open Paste Tool, and tap **Send phone clipboard** — or tap **Pick image** to choose a photo/screenshot. The image appears in the webpage conversation; click **Copy** or **Save** (or click the image to open it full size).
-8. Use **Delete** / **Clear all** on the webpage to remove old messages and their image files. Stop the service from **Web Admin** or the notification when done.
+6. **Computer → phone (video)**: drag and drop a video onto the webpage, paste it, or click **Send video** (max 100 MB). The webpage shows a video bubble with controls once sent. On the phone it appears as a video card showing duration and size; tap it to play full screen, **Copy** to put it on the phone clipboard, or **Save** to save it to `Movies/PasteTool`.
+7. **Phone → computer (text)**: copy text on the phone in any app, open Paste Tool, and tap **Send phone clipboard** (or type a message in the composer and tap **Send**). The webpage conversation updates automatically; click **Copy** on the message (or **Delete** / **Clear all**) and paste anywhere on the computer.
+8. **Phone → computer (image/video)**: copy an image or screenshot on the phone, open Paste Tool, and tap **Send phone clipboard** — or tap **Pick image** / **Pick video** to choose with the system picker. The media appears in the webpage conversation (images: **Copy** / **Save**; videos: inline player, **Save** for downloads).
+9. Use **Delete** / **Clear all** on the webpage to remove old messages and their media files. Stop the service from **Web Admin** or the notification when done.
 
 ## Troubleshooting
 
@@ -215,7 +240,9 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 - **Image paste on the webpage does nothing**: make sure the clipboard contains an image file (not a file path or link) and that the image is under 10 MB; you can also use **Send image** or drag-and-drop.
 - **Phone clipboard appears empty or image cannot be sent**: make sure you copied an image/screenshot (not just an image link/file path); some phones keep clipboard images private to system apps, so if the status line reports a read error, use **Pick image** instead. On some phones, sensitive content (passwords) is hidden from other apps.
 - **Pasted image on the phone is rejected**: only real image formats recognized by Android are accepted (PNG, JPEG, WebP, GIF, BMP, HEIC); very large files over 10 MB are refused.
-- **Saved image not visible in the gallery**: look in `Pictures/PasteTool`; on Android 7–9 the media scanner runs after saving, so the gallery may take a few seconds to show it. If saving fails, the app shows a message instead of failing silently.
+- **Saved image or video not visible in the gallery**: look in `Pictures/PasteTool` (images) or `Movies/PasteTool` (videos); on Android 7–9 the media scanner runs after saving, so the gallery may take a few seconds to show it. If saving fails, the app shows a message instead of failing silently.
+- **Video sending fails on the webpage**: videos must be under 100 MB and in a format Android can read (commonly MP4/H.264 or WebM). The browser sends the raw file with its `video/*` MIME type; if it fails, the message area shows the server error.
+- **Video does not play on the phone or webpage**: playback support depends on the phone's codecs (MP4/H.264 and WebM/VP9 are the most widely supported). Try `Pick video` to send a video from the phone, and check that the file plays in the phone gallery/browser first.
 - **A new message did not jump into view on the webpage**: the page only auto-scrolls when you are near the bottom; it always scrolls after sending or deleting.
 - **Service stops in the background**: some phone manufacturers aggressively kill background apps; allow background activity/battery for this app if needed.
 - **Changes not visible**: leave and return to the app screen; it reloads messages from SQLite on resume (and immediately on web changes while visible). The webpage refreshes automatically every 1.5 s.

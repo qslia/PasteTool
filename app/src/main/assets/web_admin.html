@@ -139,6 +139,15 @@
         cursor: zoom-in;
         background: rgba(0, 0, 0, 0.06);
     }
+    .bubble-video {
+        display: block;
+        width: 360px;
+        max-width: 100%;
+        max-height: 360px;
+        border-radius: 8px;
+        margin-bottom: 2px;
+        background: #000000;
+    }
     .msg-sender {
         margin-bottom: 4px;
         font-size: 11px;
@@ -264,7 +273,7 @@
 <div class="page">
     <header>
         <h1>Paste Tool · Web Admin</h1>
-        <p class="subtitle">A chat-style clipboard bridge for text and images. Messages sent from the phone appear here automatically — click Copy on a message to put it on the computer clipboard, or send text and images from this computer to the phone.</p>
+        <p class="subtitle">A chat-style clipboard bridge for text, images and videos. Messages sent from the phone appear here automatically — click Copy on a message to put it on the computer clipboard, or send text, images and videos from this computer to the phone.</p>
     </header>
 
     <section class="card">
@@ -276,7 +285,7 @@
         <div id="chatScroll" class="chat-scroll">
             <div id="chatEmpty" class="chat-empty">
                 No messages yet.<br>
-                Send text or an image with the composer below, or copy something on the phone and tap Send phone clipboard in the app.
+                Send text, an image or a video with the composer below, or copy something on the phone and tap Send phone clipboard in the app.
             </div>
             <div id="chatList"></div>
         </div>
@@ -285,11 +294,13 @@
             <textarea id="sendText" class="composer-input" spellcheck="false"
                 placeholder="Type or paste a message to send to the phone (Ctrl+V)..."></textarea>
             <div class="composer-footer">
-                <span class="hint-inline">Ctrl+Enter sends. You can also paste or drop an image here, or click Send image (max 10 MB).</span>
+                <span class="hint-inline">Ctrl+Enter sends. You can also paste or drop an image/video here, or click Send image / Send video (image max 10 MB, video max 100 MB).</span>
                 <div class="form-actions">
                     <button id="clearSendButton" type="button">Clear</button>
                     <button id="sendImageButton" type="button">Send image</button>
                     <input id="sendImageInput" type="file" accept="image/*" hidden>
+                    <button id="sendVideoButton" type="button">Send video</button>
+                    <input id="sendVideoInput" type="file" accept="video/*" hidden>
                     <button id="sendButton" type="submit" class="primary">Send to phone</button>
                 </div>
             </div>
@@ -308,6 +319,7 @@
     var pollInFlight = false;
     var stickToBottom = true;
     var MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+    var MAX_VIDEO_BYTES = 100 * 1024 * 1024;
 
     var chatCount = document.getElementById('chatCount');
     var chatMessage = document.getElementById('chatMessage');
@@ -322,6 +334,8 @@
     var sendButton = document.getElementById('sendButton');
     var sendImageButton = document.getElementById('sendImageButton');
     var sendImageInput = document.getElementById('sendImageInput');
+    var sendVideoButton = document.getElementById('sendVideoButton');
+    var sendVideoInput = document.getElementById('sendVideoInput');
     var clearSendButton = document.getElementById('clearSendButton');
 
     function pad2(value) {
@@ -464,21 +478,26 @@
     }
 
     function mediaUrl(clip) {
-        var url = clip.imageUrl || '';
+        var url = (clip.type === 'video' ? clip.mediaUrl : clip.imageUrl) || '';
         return url + (url.indexOf('?') >= 0 ? '&' : '?') +
             'token=' + encodeURIComponent(token);
     }
 
-    function imageExt(clip) {
+    function mediaExt(clip) {
         var mime = String(clip.mimeType || '').toLowerCase();
         if (mime === 'image/jpeg') return 'jpg';
-        if (mime.indexOf('image/') === 0) return mime.slice(6);
-        var match = /\.([a-z0-9]+)$/i.exec(clip.imageUrl || '');
-        return match ? match[1].toLowerCase() : 'png';
+        if (mime === 'video/quicktime') return 'mov';
+        if (mime === 'video/x-matroska' || mime === 'video/matroska') return 'mkv';
+        if (mime === 'video/3gpp') return '3gp';
+        if (mime === 'video/x-msvideo' || mime === 'video/avi') return 'avi';
+        if (mime.indexOf('image/') === 0 || mime.indexOf('video/') === 0) return mime.slice(6);
+        var match = /\.([a-z0-9]+)$/i.exec(clip.mediaUrl || clip.imageUrl || '');
+        if (match) return match[1].toLowerCase();
+        return clip.type === 'video' ? 'mp4' : 'png';
     }
 
     function guessMime(file) {
-        if (file.type && file.type.indexOf('image/') === 0) {
+        if (file.type && (file.type.indexOf('image/') === 0 || file.type.indexOf('video/') === 0)) {
             return file.type;
         }
         var name = String(file.name || '').toLowerCase();
@@ -488,27 +507,41 @@
         if (name.endsWith('.gif')) return 'image/gif';
         if (name.endsWith('.bmp')) return 'image/bmp';
         if (name.endsWith('.heic') || name.endsWith('.heif')) return 'image/heic';
+        if (name.endsWith('.mp4') || name.endsWith('.m4v')) return 'video/mp4';
+        if (name.endsWith('.webm')) return 'video/webm';
+        if (name.endsWith('.mov')) return 'video/quicktime';
+        if (name.endsWith('.mkv')) return 'video/x-matroska';
+        if (name.endsWith('.3gp')) return 'video/3gpp';
+        if (name.endsWith('.avi')) return 'video/x-msvideo';
         return file.type || '';
     }
 
-    async function uploadImage(file) {
+    async function uploadMedia(file, kind) {
         if (!token) {
             showMessage(sendMessage, 'The address is missing its token', true);
             return;
         }
+        var isVideo = kind === 'video';
+        var prefix = isVideo ? 'video/' : 'image/';
+        var noun = isVideo ? 'Video' : 'Image';
         var mime = guessMime(file);
-        if (!mime || mime.indexOf('image/') !== 0) {
-            showMessage(sendMessage, 'Only image files can be sent here', true);
+        if (!mime || mime.indexOf(prefix) !== 0) {
+            showMessage(sendMessage, 'Only ' + (isVideo ? 'video' : 'image') +
+                ' files can be sent here', true);
             return;
         }
-        if (file.size > MAX_IMAGE_BYTES) {
-            showMessage(sendMessage, 'Image is too large (max 10 MB)', true);
+        var maxBytes = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
+        if (file.size > maxBytes) {
+            showMessage(sendMessage, noun + ' is too large (max ' +
+                (isVideo ? '100 MB' : '10 MB') + ')', true);
             return;
         }
         sendButton.disabled = true;
         sendImageButton.disabled = true;
+        sendVideoButton.disabled = true;
         try {
-            var url = '/api/clips/image?token=' + encodeURIComponent(token);
+            var endpoint = isVideo ? '/api/clips/video' : '/api/clips/image';
+            var url = endpoint + '?token=' + encodeURIComponent(token);
             var response = await fetch(url, {
                 method: 'POST',
                 headers: { 'Content-Type': mime },
@@ -522,21 +555,23 @@
             }
             if (!response.ok) {
                 throw new Error((data && data.error) ||
-                    ('Image upload failed (' + response.status + ')'));
+                    (noun + ' upload failed (' + response.status + ')'));
             }
-            showMessage(sendMessage, 'Image sent to phone', false);
+            showMessage(sendMessage, noun + ' sent to phone', false);
             await loadClips(true, true);
         } catch (e) {
             showMessage(sendMessage, e.message, true);
         } finally {
             sendButton.disabled = false;
             sendImageButton.disabled = false;
+            sendVideoButton.disabled = false;
         }
     }
 
     function buildMessage(clip) {
         var fromPhone = clip.source === 'phone';
         var isImage = clip.type === 'image';
+        var isVideo = clip.type === 'video';
         var row = document.createElement('div');
         row.className = 'msg-row ' + (fromPhone ? 'phone' : 'computer');
 
@@ -549,16 +584,16 @@
         bubble.appendChild(sender);
 
         var imageEl = null;
-        var imageUrl = null;
+        var mediaFileUrl = null;
         if (isImage) {
-            imageUrl = mediaUrl(clip);
+            mediaFileUrl = mediaUrl(clip);
             imageEl = document.createElement('img');
             imageEl.className = 'bubble-image';
-            imageEl.src = imageUrl;
+            imageEl.src = mediaFileUrl;
             imageEl.alt = 'Shared image';
             imageEl.loading = 'lazy';
             imageEl.addEventListener('click', function () {
-                window.open(imageUrl, '_blank', 'noopener');
+                window.open(mediaFileUrl, '_blank', 'noopener');
             });
             imageEl.addEventListener('load', function () {
                 if (stickToBottom) {
@@ -566,6 +601,20 @@
                 }
             });
             bubble.appendChild(imageEl);
+        } else if (isVideo) {
+            mediaFileUrl = mediaUrl(clip);
+            var videoEl = document.createElement('video');
+            videoEl.className = 'bubble-video';
+            videoEl.controls = true;
+            videoEl.playsInline = true;
+            videoEl.preload = 'metadata';
+            videoEl.src = mediaFileUrl;
+            videoEl.addEventListener('loadedmetadata', function () {
+                if (stickToBottom) {
+                    scrollChatToBottom();
+                }
+            });
+            bubble.appendChild(videoEl);
         } else {
             var content = document.createElement('div');
             content.className = 'bubble-content';
@@ -581,41 +630,44 @@
         time.textContent = formatTime(clip.createdAt);
         footer.appendChild(time);
 
-        var copyButton = document.createElement('button');
-        copyButton.type = 'button';
-        copyButton.className = 'bubble-btn';
-        copyButton.textContent = 'Copy';
-        copyButton.addEventListener('click', async function () {
-            var ok;
-            if (isImage) {
-                ok = await copyImage(imageEl, imageUrl);
-                if (ok) {
-                    showMessage(chatMessage, 'Image copied to computer clipboard', false);
+        if (!isVideo) {
+            var copyButton = document.createElement('button');
+            copyButton.type = 'button';
+            copyButton.className = 'bubble-btn';
+            copyButton.textContent = 'Copy';
+            copyButton.addEventListener('click', async function () {
+                var ok;
+                if (isImage) {
+                    ok = await copyImage(imageEl, mediaFileUrl);
+                    if (ok) {
+                        showMessage(chatMessage, 'Image copied to computer clipboard', false);
+                    } else {
+                        showMessage(chatMessage, 'Copy image failed — use Save instead', true);
+                    }
                 } else {
-                    showMessage(chatMessage, 'Copy image failed — use Save instead', true);
+                    ok = await copyText(clip.content);
+                    if (ok) {
+                        showMessage(chatMessage, 'Copied to computer clipboard', false);
+                    } else {
+                        showMessage(chatMessage, 'Copy failed — select the text and press Ctrl+C', true);
+                    }
                 }
-            } else {
-                ok = await copyText(clip.content);
                 if (ok) {
-                    showMessage(chatMessage, 'Copied to computer clipboard', false);
-                } else {
-                    showMessage(chatMessage, 'Copy failed — select the text and press Ctrl+C', true);
+                    copyButton.textContent = 'Copied ✓';
+                    setTimeout(function () { copyButton.textContent = 'Copy'; }, 1500);
                 }
-            }
-            if (ok) {
-                copyButton.textContent = 'Copied ✓';
-                setTimeout(function () { copyButton.textContent = 'Copy'; }, 1500);
-            }
-        });
-        footer.appendChild(copyButton);
+            });
+            footer.appendChild(copyButton);
+        }
 
-        // Only images received from the phone need saving; images sent from this
+        // Only media received from the phone needs saving; files sent from this
         // computer are already on the computer.
-        if (isImage && fromPhone) {
+        if (fromPhone && (isImage || isVideo)) {
             var saveLink = document.createElement('a');
             saveLink.className = 'bubble-btn';
-            saveLink.href = imageUrl;
-            saveLink.download = 'paste-image-' + clip.id + '.' + imageExt(clip);
+            saveLink.href = mediaFileUrl;
+            saveLink.download = 'paste-' + (isVideo ? 'video' : 'image') + '-' +
+                clip.id + '.' + mediaExt(clip);
             saveLink.textContent = 'Save';
             footer.appendChild(saveLink);
         }
@@ -669,7 +721,7 @@
             var list = Array.isArray(data) ? data : [];
             var signature = list.map(function (clip) {
                 return clip.id + ':' + clip.type + ':' +
-                    (clip.type === 'image' ? clip.imageUrl : clip.content.length);
+                    (clip.type === 'text' ? clip.content.length : (clip.imageUrl || clip.mediaUrl));
             }).join(',');
             if (forceRender || signature !== lastSignature) {
                 stickToBottom = forceScroll || lastSignature === null || isNearBottom();
@@ -732,20 +784,34 @@
         var file = sendImageInput.files && sendImageInput.files[0];
         sendImageInput.value = '';
         if (file) {
-            uploadImage(file);
+            uploadMedia(file, 'image');
         }
     });
 
-    // Pasting an image anywhere on the page sends it to the phone.
+    sendVideoButton.addEventListener('click', function () {
+        sendVideoInput.click();
+    });
+
+    sendVideoInput.addEventListener('change', function () {
+        var file = sendVideoInput.files && sendVideoInput.files[0];
+        sendVideoInput.value = '';
+        if (file) {
+            uploadMedia(file, 'video');
+        }
+    });
+
+    // Pasting an image or video anywhere on the page sends it to the phone.
     document.addEventListener('paste', function (ev) {
         var items = ev.clipboardData && ev.clipboardData.items;
         if (!items) return;
         for (var i = 0; i < items.length; i++) {
-            if (items[i].kind === 'file' && items[i].type.indexOf('image/') === 0) {
+            if (items[i].kind !== 'file') continue;
+            var itemType = items[i].type || '';
+            if (itemType.indexOf('image/') === 0 || itemType.indexOf('video/') === 0) {
                 var file = items[i].getAsFile();
                 if (file) {
                     ev.preventDefault();
-                    uploadImage(file);
+                    uploadMedia(file, itemType.indexOf('video/') === 0 ? 'video' : 'image');
                     return;
                 }
             }
@@ -766,7 +832,12 @@
             var mime = guessMime(files[i]);
             if (mime.indexOf('image/') === 0) {
                 ev.preventDefault();
-                uploadImage(files[i]);
+                uploadMedia(files[i], 'image');
+                return;
+            }
+            if (mime.indexOf('video/') === 0) {
+                ev.preventDefault();
+                uploadMedia(files[i], 'video');
                 return;
             }
         }

@@ -37,6 +37,11 @@
             android:label="@string/image_message" />
 
         <activity
+            android:name=".VideoPlayerActivity"
+            android:exported="false"
+            android:label="@string/video_message" />
+
+        <activity
             android:name=".WebAdminActivity"
             android:exported="false"
             android:label="@string/web_admin" />

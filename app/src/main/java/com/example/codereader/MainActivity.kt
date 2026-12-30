@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.PorterDuff
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
@@ -78,6 +79,13 @@ class MainActivity : BaseActivity() {
             }
         }
 
+    private val pickVideoLauncher =
+        registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri != null) {
+                sendVideoUri(uri)
+            }
+        }
+
     private var pendingSaveClip: Clip? = null
 
     private val writeStoragePermissionLauncher =
@@ -85,7 +93,7 @@ class MainActivity : BaseActivity() {
             val clip = pendingSaveClip
             pendingSaveClip = null
             if (granted && clip != null) {
-                saveImageToGallery(clip)
+                saveMediaToGallery(clip)
             } else if (!granted) {
                 Toast.makeText(this, R.string.storage_permission_denied, Toast.LENGTH_SHORT).show()
             }
@@ -112,6 +120,7 @@ class MainActivity : BaseActivity() {
 
         val webAdminButton = findViewById<Button>(R.id.webAdminButton)
         val pickImageButton = findViewById<Button>(R.id.pickImageButton)
+        val pickVideoButton = findViewById<Button>(R.id.pickVideoButton)
         val fontButton = findViewById<TextView>(R.id.fontButton)
         val themeButton = findViewById<TextView>(R.id.themeButton)
         val helpButton = findViewById<TextView>(R.id.helpButton)
@@ -127,6 +136,11 @@ class MainActivity : BaseActivity() {
         pickImageButton.setOnClickListener {
             pickImageLauncher.launch(
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            )
+        }
+        pickVideoButton.setOnClickListener {
+            pickVideoLauncher.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)
             )
         }
 
@@ -184,6 +198,10 @@ class MainActivity : BaseActivity() {
             val senderView = itemView.findViewById<TextView>(R.id.messageSenderTextView)
             val imageView = itemView.findViewById<ImageView>(R.id.messageImageView)
             val contentView = itemView.findViewById<TextView>(R.id.messageContentTextView)
+            val videoContainer = itemView.findViewById<LinearLayout>(R.id.messageVideoContainer)
+            val videoIcon = itemView.findViewById<ImageView>(R.id.messageVideoIcon)
+            val videoTitle = itemView.findViewById<TextView>(R.id.messageVideoTitle)
+            val videoMeta = itemView.findViewById<TextView>(R.id.messageVideoMeta)
             val timeView = itemView.findViewById<TextView>(R.id.messageTimeTextView)
             val copyView = itemView.findViewById<TextView>(R.id.messageCopyButton)
             val saveView = itemView.findViewById<TextView>(R.id.messageSaveButton)
@@ -204,9 +222,26 @@ class MainActivity : BaseActivity() {
             senderView.setTextColor(contentColor)
             senderView.alpha = 0.85f
 
-            if (clip.isImage) {
+            if (clip.isVideo) {
+                imageView.visibility = View.GONE
+                contentView.visibility = View.GONE
+                videoContainer.visibility = View.VISIBLE
+                videoIcon.setColorFilter(contentColor, PorterDuff.Mode.SRC_IN)
+                videoTitle.setTextColor(contentColor)
+                videoMeta.setTextColor(contentColor)
+                videoMeta.alpha = 0.75f
+                val duration = formatDuration(clip.durationMs)
+                val size = formatFileSize(clip.sizeBytes)
+                videoMeta.text = if (size.isEmpty()) {
+                    duration
+                } else {
+                    getString(R.string.video_meta_format, duration, size)
+                }
+                videoContainer.setOnClickListener { openVideoPlayer(clip) }
+            } else if (clip.isImage) {
                 val bitmap = clip.fileName?.let { ClipMedia.decodeBitmap(this, it) }
                 if (bitmap != null) {
+                    videoContainer.visibility = View.GONE
                     contentView.visibility = View.GONE
                     imageView.visibility = View.VISIBLE
                     imageView.maxWidth = maxImageWidth
@@ -215,6 +250,7 @@ class MainActivity : BaseActivity() {
                     imageView.setOnClickListener { openImageViewer(clip) }
                 } else {
                     imageView.visibility = View.GONE
+                    videoContainer.visibility = View.GONE
                     contentView.visibility = View.VISIBLE
                     contentView.text = getString(R.string.image_unavailable)
                     contentView.setTextColor(contentColor)
@@ -222,6 +258,7 @@ class MainActivity : BaseActivity() {
                 }
             } else {
                 imageView.visibility = View.GONE
+                videoContainer.visibility = View.GONE
                 contentView.visibility = View.VISIBLE
                 contentView.text = clip.content
                 contentView.setTextColor(contentColor)
@@ -237,16 +274,16 @@ class MainActivity : BaseActivity() {
             } else {
                 copyView.visibility = View.VISIBLE
                 copyView.setOnClickListener {
-                    if (clip.isImage) {
-                        copyImageToPhoneClipboard(clip)
+                    if (clip.isImage || clip.isVideo) {
+                        copyMediaToPhoneClipboard(clip)
                     } else {
                         copyToPhoneClipboard(clip.content)
                     }
                 }
             }
-            if (!fromPhone && clip.isImage) {
+            if (!fromPhone && (clip.isImage || clip.isVideo)) {
                 saveView.visibility = View.VISIBLE
-                saveView.setOnClickListener { saveImageToGallery(clip) }
+                saveView.setOnClickListener { saveMediaToGallery(clip) }
             } else {
                 saveView.visibility = View.GONE
             }
@@ -305,20 +342,57 @@ class MainActivity : BaseActivity() {
         )
     }
 
+    private fun openVideoPlayer(clip: Clip) {
+        val fileName = clip.fileName ?: return
+        val sender = getString(
+            if (clip.isFromPhone) R.string.sender_phone else R.string.sender_computer
+        )
+        startActivity(
+            Intent(this, VideoPlayerActivity::class.java)
+                .putExtra(VideoPlayerActivity.EXTRA_FILE_NAME, fileName)
+                .putExtra(VideoPlayerActivity.EXTRA_SENDER, sender)
+        )
+    }
+
+    private fun formatDuration(durationMs: Long): String {
+        val totalSeconds = (durationMs / 1000L).coerceAtLeast(0L)
+        val hours = totalSeconds / 3600L
+        val minutes = (totalSeconds % 3600L) / 60L
+        val seconds = totalSeconds % 60L
+        return if (hours > 0L) {
+            String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+        } else {
+            String.format(Locale.US, "%d:%02d", minutes, seconds)
+        }
+    }
+
+    private fun formatFileSize(bytes: Long): String {
+        if (bytes <= 0L) {
+            return ""
+        }
+        return when {
+            bytes < 1024L -> "$bytes B"
+            bytes < 1024L * 1024L -> String.format(Locale.US, "%.1f KB", bytes / 1024.0)
+            else -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+        }
+    }
+
     /**
-     * Saves a received image into the phone's gallery under Pictures/PasteTool.
-     * Android 10+ uses MediaStore (no permission); Android 7-9 asks for
-     * WRITE_EXTERNAL_STORAGE and writes to the public Pictures directory.
+     * Saves a received image/video into the phone's gallery under Pictures/PasteTool or
+     * Movies/PasteTool. Android 10+ uses MediaStore (no permission); Android 7-9 asks
+     * for WRITE_EXTERNAL_STORAGE and writes to the public media directory.
      */
-    private fun saveImageToGallery(clip: Clip) {
+    private fun saveMediaToGallery(clip: Clip) {
+        val isVideo = clip.isVideo
+        val unavailableRes = if (isVideo) R.string.video_unavailable else R.string.image_unavailable
         val fileName = clip.fileName
         if (fileName.isNullOrEmpty()) {
-            Toast.makeText(this, R.string.image_unavailable, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, unavailableRes, Toast.LENGTH_SHORT).show()
             return
         }
         val sourceFile = ClipMedia.fileFor(this, fileName)
         if (!sourceFile.exists()) {
-            Toast.makeText(this, R.string.image_unavailable, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, unavailableRes, Toast.LENGTH_SHORT).show()
             return
         }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
@@ -333,21 +407,31 @@ class MainActivity : BaseActivity() {
         }
 
         val appContext = applicationContext
-        val extension = fileName.substringAfterLast('.', "png")
-            .takeIf { it.matches(Regex("^[a-z0-9]{1,5}$")) } ?: "png"
+        val defaultExtension = if (isVideo) "mp4" else "png"
+        val extension = fileName.substringAfterLast('.', defaultExtension)
+            .takeIf { it.matches(Regex("^[a-z0-9]{1,5}$")) } ?: defaultExtension
         val displayName = "paste_" +
             SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date()) +
             "." + extension
+        val mimePrefix = if (isVideo) "video/" else "image/"
         val mimeType = clip.mimeType
-            ?.takeIf { it.startsWith("image/") }
+            ?.takeIf { it.startsWith(mimePrefix) }
             ?: ClipMedia.mimeTypeForFileName(fileName)
 
         Thread {
             val saved = try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    saveImageWithMediaStore(appContext, sourceFile, displayName, mimeType)
+                if (isVideo) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        saveVideoWithMediaStore(appContext, sourceFile, displayName, mimeType)
+                    } else {
+                        saveVideoLegacy(appContext, sourceFile, displayName, mimeType)
+                    }
                 } else {
-                    saveImageLegacy(appContext, sourceFile, displayName, mimeType)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        saveImageWithMediaStore(appContext, sourceFile, displayName, mimeType)
+                    } else {
+                        saveImageLegacy(appContext, sourceFile, displayName, mimeType)
+                    }
                 }
             } catch (e: Exception) {
                 false
@@ -356,7 +440,11 @@ class MainActivity : BaseActivity() {
                 if (isFinishing || isDestroyed) {
                     return@runOnUiThread
                 }
-                val messageRes = if (saved) R.string.image_saved else R.string.image_save_failed
+                val messageRes = if (isVideo) {
+                    if (saved) R.string.video_saved else R.string.video_save_failed
+                } else {
+                    if (saved) R.string.image_saved else R.string.image_save_failed
+                }
                 Toast.makeText(this, messageRes, Toast.LENGTH_SHORT).show()
             }
         }.start()
@@ -424,15 +512,79 @@ class MainActivity : BaseActivity() {
         return true
     }
 
-    private fun copyImageToPhoneClipboard(clip: Clip) {
+    private fun saveVideoWithMediaStore(
+        context: Context,
+        sourceFile: File,
+        displayName: String,
+        mimeType: String,
+    ): Boolean {
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Video.Media.DISPLAY_NAME, displayName)
+            put(MediaStore.Video.Media.MIME_TYPE, mimeType)
+            put(
+                MediaStore.Video.Media.RELATIVE_PATH,
+                Environment.DIRECTORY_MOVIES + "/" + SAVE_ALBUM,
+            )
+            put(MediaStore.Video.Media.IS_PENDING, 1)
+        }
+        val collection = MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+        val uri = resolver.insert(collection, values) ?: return false
+        return try {
+            val output = resolver.openOutputStream(uri)
+            if (output == null) {
+                runCatching { resolver.delete(uri, null, null) }
+                return false
+            }
+            output.use { out ->
+                sourceFile.inputStream().use { input -> input.copyTo(out) }
+            }
+            val done = ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }
+            resolver.update(uri, done, null, null)
+            true
+        } catch (e: Exception) {
+            runCatching { resolver.delete(uri, null, null) }
+            false
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun saveVideoLegacy(
+        context: Context,
+        sourceFile: File,
+        displayName: String,
+        mimeType: String,
+    ): Boolean {
+        val moviesDir =
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MOVIES)
+        val albumDir = File(moviesDir, SAVE_ALBUM)
+        if (!albumDir.exists() && !albumDir.mkdirs()) {
+            return false
+        }
+        val target = File(albumDir, displayName)
+        sourceFile.inputStream().use { input ->
+            target.outputStream().use { output -> input.copyTo(output) }
+        }
+        MediaScannerConnection.scanFile(
+            context,
+            arrayOf(target.absolutePath),
+            arrayOf(mimeType),
+            null,
+        )
+        return true
+    }
+
+    private fun copyMediaToPhoneClipboard(clip: Clip) {
+        val isVideo = clip.isVideo
+        val unavailableRes = if (isVideo) R.string.video_unavailable else R.string.image_unavailable
         val fileName = clip.fileName
         if (fileName.isNullOrEmpty()) {
-            Toast.makeText(this, R.string.image_unavailable, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, unavailableRes, Toast.LENGTH_SHORT).show()
             return
         }
         val file = ClipMedia.fileFor(this, fileName)
         if (!file.exists()) {
-            Toast.makeText(this, R.string.image_unavailable, Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, unavailableRes, Toast.LENGTH_SHORT).show()
             return
         }
         val clipboard = getSystemService(ClipboardManager::class.java)
@@ -446,10 +598,16 @@ class MainActivity : BaseActivity() {
                 ClipData.newUri(contentResolver, getString(R.string.app_name), uri)
             )
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                Toast.makeText(this, R.string.copied_image_to_phone, Toast.LENGTH_SHORT).show()
+                val copiedRes = if (isVideo) {
+                    R.string.copied_video_to_phone
+                } else {
+                    R.string.copied_image_to_phone
+                }
+                Toast.makeText(this, copiedRes, Toast.LENGTH_SHORT).show()
             }
         } catch (e: Exception) {
-            Toast.makeText(this, R.string.image_copy_failed, Toast.LENGTH_SHORT).show()
+            val failedRes = if (isVideo) R.string.video_copy_failed else R.string.image_copy_failed
+            Toast.makeText(this, failedRes, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -461,10 +619,17 @@ class MainActivity : BaseActivity() {
             return
         }
         for (index in 0 until primaryClip.itemCount) {
-            val imageUri = clipboardImageUri(primaryClip, primaryClip.getItemAt(index))
-            if (imageUri != null) {
-                sendImageUri(imageUri)
-                return
+            val clipItem = primaryClip.getItemAt(index)
+            val candidate = clipboardItemUri(clipItem) ?: continue
+            when (clipboardMediaType(primaryClip, candidate)) {
+                Clip.TYPE_IMAGE -> {
+                    sendImageUri(candidate)
+                    return
+                }
+                Clip.TYPE_VIDEO -> {
+                    sendVideoUri(candidate)
+                    return
+                }
             }
         }
 
@@ -494,23 +659,55 @@ class MainActivity : BaseActivity() {
     }
 
     /**
-     * Finds an image URI on the clipboard. Besides the clip's MIME types, the URI's own
-     * MIME type and image file signature are checked, and Intent-based clip items are
+     * Finds the media type of a clipboard URI. Besides the clip's MIME types, the URI's
+     * own MIME type and the file signature are checked, and Intent-based clip items are
      * supported, because apps (especially manufacturer clipboards) do not all describe
-     * image clips the same way.
+     * media clips the same way.
      */
-    private fun clipboardImageUri(primaryClip: ClipData, item: ClipData.Item): Uri? {
-        val candidate = clipboardItemUri(item) ?: return null
+    private fun clipboardMediaType(primaryClip: ClipData, uri: Uri): String? {
         val description = primaryClip.description
         if (description != null) {
             for (index in 0 until description.mimeTypeCount) {
                 val mime = description.getMimeType(index)
-                if (mime != null && mime.startsWith("image/")) {
-                    return candidate
+                if (mime != null) {
+                    if (mime.startsWith("image/")) {
+                        return Clip.TYPE_IMAGE
+                    }
+                    if (mime.startsWith("video/")) {
+                        return Clip.TYPE_VIDEO
+                    }
                 }
             }
         }
-        return if (isImageUri(candidate)) candidate else null
+        val resolvedType = try {
+            contentResolver.getType(uri)
+        } catch (e: Exception) {
+            null
+        }
+        if (resolvedType?.startsWith("image/") == true) {
+            return Clip.TYPE_IMAGE
+        }
+        if (resolvedType?.startsWith("video/") == true) {
+            return Clip.TYPE_VIDEO
+        }
+        return try {
+            contentResolver.openInputStream(uri)?.use { input ->
+                val header = ByteArray(16)
+                val read = input.read(header)
+                if (read <= 0) {
+                    null
+                } else {
+                    val bytes = header.copyOf(read)
+                    when {
+                        ClipMedia.looksLikeImage(bytes) -> Clip.TYPE_IMAGE
+                        ClipMedia.looksLikeVideo(bytes) -> Clip.TYPE_VIDEO
+                        else -> null
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            null
+        }
     }
 
     private fun clipboardItemUri(item: ClipData.Item): Uri? {
@@ -520,26 +717,6 @@ class MainActivity : BaseActivity() {
             (intent.extras?.get(Intent.EXTRA_STREAM) as? Uri) ?: intent.data
         } catch (e: Exception) {
             intent.data
-        }
-    }
-
-    private fun isImageUri(uri: Uri): Boolean {
-        val resolvedType = try {
-            contentResolver.getType(uri)
-        } catch (e: Exception) {
-            null
-        }
-        if (resolvedType?.startsWith("image/") == true) {
-            return true
-        }
-        return try {
-            contentResolver.openInputStream(uri)?.use { input ->
-                val header = ByteArray(16)
-                val read = input.read(header)
-                read > 0 && ClipMedia.looksLikeImage(header.copyOf(read))
-            } ?: false
-        } catch (e: Exception) {
-            false
         }
     }
 
@@ -566,6 +743,65 @@ class MainActivity : BaseActivity() {
         )
         showSendStatus(getString(R.string.sent_image_to_computer), false)
         refreshClips()
+    }
+
+    private fun sendVideoUri(uri: Uri) {
+        val input = try {
+            contentResolver.openInputStream(uri)
+        } catch (e: Exception) {
+            val reason = e.localizedMessage ?: e.javaClass.simpleName
+            showSendStatus(getString(R.string.video_read_failed_with_reason, reason), true)
+            return
+        }
+        if (input == null) {
+            showSendStatus(getString(R.string.video_read_failed), true)
+            return
+        }
+        val mimeHint = try {
+            contentResolver.getType(uri)
+        } catch (e: Exception) {
+            null
+        }
+        showSendStatus(getString(R.string.sending_video), false)
+
+        val appContext = applicationContext
+        Thread {
+            var saved: SavedVideo? = null
+            var error: String? = null
+            try {
+                saved = input.use { stream -> ClipMedia.saveVideo(appContext, stream, mimeHint) }
+            } catch (e: Exception) {
+                error = e.localizedMessage ?: e.message ?: e.javaClass.simpleName
+            }
+            val result = saved
+            val failure = error
+            runOnUiThread {
+                if (isFinishing || isDestroyed) {
+                    return@runOnUiThread
+                }
+                if (result == null) {
+                    val reason = failure ?: getString(R.string.video_read_failed)
+                    showSendStatus(
+                        getString(R.string.video_send_failed_with_reason, reason),
+                        true,
+                    )
+                } else {
+                    dbHelper.insertClip(
+                        content = "",
+                        source = Clip.SOURCE_PHONE,
+                        type = Clip.TYPE_VIDEO,
+                        fileName = result.fileName,
+                        mimeType = result.mimeType,
+                        width = result.width,
+                        height = result.height,
+                        durationMs = result.durationMs,
+                        sizeBytes = result.sizeBytes,
+                    )
+                    showSendStatus(getString(R.string.sent_video_to_computer), false)
+                    refreshClips()
+                }
+            }
+        }.start()
     }
 
     private fun readClipboardImageBytes(uri: Uri): Pair<ByteArray?, String?> {
