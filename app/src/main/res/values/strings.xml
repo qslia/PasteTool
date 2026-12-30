@@ -12,6 +12,10 @@
     <string name="theme_dark">Dark</string>
     <string name="theme_mori_soft">Mori Soft</string>
     <string name="theme_mori_forest">Mori Forest</string>
+    <string name="settings">Settings</string>
+    <string name="settings_theme">Theme: %1$s</string>
+    <string name="settings_font_size">Font size: %1$s</string>
+    <string name="settings_help">Help &amp; instructions</string>
     <string name="help">Help</string>
     <string name="close">Close</string>
     <string name="navigate_back">Back</string>
@@ -59,7 +63,7 @@
     <string name="sent_image_to_computer">Image sent to the computer</string>
 
     <string name="home_intro_title">Welcome to Paste Tool</string>
-    <string name="home_intro_body">Share text and images between your computer and phone over Wi-Fi in a chat-style conversation.\n\n1. Tap Web Admin below and start the service.\n2. On a computer connected to the same Wi-Fi or hotspot, open the address shown (it includes an access token).\n3. Computer → phone: type or paste text in the composer on the webpage and click Send, or paste/drop an image/video (or use Send image / Send video). Messages, images and videos appear in the conversation on the phone; tap an image or video to open it, tap Copy on a received item, or Save on a received image/video to keep it on the phone.\n4. Phone → computer: type a message and tap Send, or tap + next to Send to pick an image or a video from the phone. The webpage updates automatically; use Copy or Save there.\n5. Tap Font in the header to adjust the text size; the choice is saved for next time.\n6. Stop the service on the Web Admin screen or from the notification when you are done.</string>
+    <string name="home_intro_body">Share text and images between your computer and phone over Wi-Fi in a chat-style conversation.\n\n1. Tap the WiFi icon in the top right (left of the gear) to open Web Admin, then start the service.\n2. On a computer connected to the same Wi-Fi or hotspot, open the address shown (it includes an access token).\n3. Computer → phone: type or paste text in the composer on the webpage and click Send, or paste/drop an image/video (or use Send image / Send video). Messages, images and videos appear in the conversation on the phone; tap an image or video to open it, tap Copy on a received item, or Save on a received image/video to keep it on the phone.\n4. Phone → computer: type a message and tap Send, or tap + next to Send to pick an image or a video from the phone. The webpage updates automatically; use Copy or Save there.\n5. Tap the gear icon in the top right to open Settings (Theme, Font size, Help &amp; instructions).\n6. Stop the service on the Web Admin screen or from the notification when you are done.</string>
 
     <string name="web_admin">Web Admin</string>
     <string name="web_admin_running">Service running</string>

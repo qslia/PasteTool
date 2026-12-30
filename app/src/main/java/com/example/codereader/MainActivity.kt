@@ -24,6 +24,7 @@ import android.view.View
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.MediaController
@@ -33,10 +34,10 @@ import android.widget.Toast
 import android.widget.VideoView
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.text.SimpleDateFormat
@@ -125,18 +126,14 @@ class MainActivity : BaseActivity() {
         sendMessageButton = findViewById(R.id.sendMessageButton)
         sendStatusTextView = findViewById(R.id.sendStatusTextView)
 
-        val webAdminButton = findViewById<Button>(R.id.webAdminButton)
+        val webAdminButton = findViewById<ImageButton>(R.id.webAdminButton)
         val plusButton = findViewById<Button>(R.id.plusButton)
-        val fontButton = findViewById<TextView>(R.id.fontButton)
-        val themeButton = findViewById<TextView>(R.id.themeButton)
-        val helpButton = findViewById<TextView>(R.id.helpButton)
+        val settingsButton = findViewById<ImageButton>(R.id.settingsButton)
 
         webAdminButton.setOnClickListener {
             startActivity(Intent(this, WebAdminActivity::class.java))
         }
-        fontButton.setOnClickListener { showFontSizeDialog() }
-        themeButton.setOnClickListener { showThemeDialog() }
-        helpButton.setOnClickListener { showHelpDialog() }
+        settingsButton.setOnClickListener { showSettingsDialog() }
         sendMessageButton.setOnClickListener { sendTypedMessage() }
         plusButton.setOnClickListener { showAddMediaMenu(plusButton) }
         messageScrollView.setOnScrollChangeListener { _, _, _, _, _ ->
@@ -908,8 +905,36 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    private fun showSettingsDialog() {
+        val themeOptions = ThemeManager.getOptions()
+        val themeLabel = getString(
+            themeOptions[ThemeManager.indexOf(ThemeManager.getTheme(this))].labelRes
+        )
+        val fontOptions = FontSizeManager.getOptions()
+        val fontLabel = getString(
+            fontOptions[FontSizeManager.getIndex(this)].labelRes
+        )
+        val items = arrayOf(
+            getString(R.string.settings_theme, themeLabel),
+            getString(R.string.settings_font_size, fontLabel),
+            getString(R.string.settings_help),
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.settings)
+            .setItems(items) { dialog, which ->
+                dialog.dismiss()
+                when (which) {
+                    0 -> showThemeDialog()
+                    1 -> showFontSizeDialog()
+                    2 -> showHelpDialog()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
     private fun showHelpDialog() {
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.help)
             .setMessage(R.string.home_intro_body)
             .setPositiveButton(android.R.string.ok, null)
@@ -920,7 +945,7 @@ class MainActivity : BaseActivity() {
         val options = FontSizeManager.getOptions()
         val labels = options.map { getString(it.labelRes) }.toTypedArray()
         val checked = FontSizeManager.getIndex(this)
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.font_size_dialog_title)
             .setSingleChoiceItems(labels, checked) { dialog, which ->
                 dialog.dismiss()
@@ -937,7 +962,7 @@ class MainActivity : BaseActivity() {
         val options = ThemeManager.getOptions()
         val labels = options.map { getString(it.labelRes) }.toTypedArray()
         val checked = ThemeManager.indexOf(ThemeManager.getTheme(this))
-        AlertDialog.Builder(this)
+        MaterialAlertDialogBuilder(this)
             .setTitle(R.string.theme_dialog_title)
             .setSingleChoiceItems(labels, checked) { dialog, which ->
                 val selected = options[which].id
