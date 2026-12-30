@@ -914,9 +914,17 @@ class MainActivity : BaseActivity() {
         val fontLabel = getString(
             fontOptions[FontSizeManager.getIndex(this)].labelRes
         )
+        val languageOptions = LanguageManager.getOptions()
+        val languageLabel = getString(
+            languageOptions
+                .firstOrNull { it.code == LanguageManager.getLanguage(this) }
+                ?.labelRes
+                ?: R.string.language_english
+        )
         val items = arrayOf(
             getString(R.string.settings_theme, themeLabel),
             getString(R.string.settings_font_size, fontLabel),
+            getString(R.string.settings_language, languageLabel),
             getString(R.string.settings_help),
         )
         MaterialAlertDialogBuilder(this)
@@ -926,10 +934,31 @@ class MainActivity : BaseActivity() {
                 when (which) {
                     0 -> showThemeDialog()
                     1 -> showFontSizeDialog()
-                    2 -> showHelpDialog()
+                    2 -> showLanguageDialog()
+                    3 -> showHelpDialog()
                 }
             }
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun showLanguageDialog() {
+        val options = LanguageManager.getOptions()
+        val labels = options.map { getString(it.labelRes) }.toTypedArray()
+        val current = options.indexOfFirst {
+            it.code == LanguageManager.getLanguage(this)
+        }.coerceAtLeast(0)
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.language_dialog_title)
+            .setSingleChoiceItems(labels, current) { dialog, which ->
+                val selected = options[which].code
+                dialog.dismiss()
+                if (selected != LanguageManager.getLanguage(this)) {
+                    LanguageManager.setLanguage(this, selected)
+                    recreate()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
@@ -937,7 +966,7 @@ class MainActivity : BaseActivity() {
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.help)
             .setMessage(R.string.home_intro_body)
-            .setPositiveButton(android.R.string.ok, null)
+            .setPositiveButton(R.string.ok, null)
             .show()
     }
 
@@ -954,7 +983,7 @@ class MainActivity : BaseActivity() {
                     recreate()
                 }
             }
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
@@ -972,7 +1001,7 @@ class MainActivity : BaseActivity() {
                     recreate()
                 }
             }
-            .setNegativeButton(android.R.string.cancel, null)
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 

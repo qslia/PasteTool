@@ -31,6 +31,13 @@
         margin: 0 auto;
         padding: 24px 16px 48px;
     }
+    .page-header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+    }
     header h1 {
         margin: 0 0 6px;
         font-size: 24px;
@@ -41,6 +48,30 @@
         font-size: 14px;
         line-height: 1.5;
     }
+    .lang-switch {
+        display: inline-flex;
+        flex-shrink: 0;
+    }
+    .lang-btn {
+        height: 34px;
+        padding: 0 12px;
+        font-size: 13px;
+        border-radius: 0;
+        border: 1px solid var(--border);
+        background: #ffffff;
+        color: var(--text);
+    }
+    .lang-btn:first-child { border-radius: 8px 0 0 8px; }
+    .lang-btn:last-child { border-radius: 0 8px 8px 0; margin-left: -1px; }
+    .lang-btn:hover { background: #f5f5f5; }
+    .lang-btn.active {
+        position: relative;
+        z-index: 1;
+        border-color: var(--primary);
+        background: var(--primary);
+        color: #ffffff;
+    }
+    .lang-btn.active:hover { background: var(--primary); }
     .card {
         margin-top: 20px;
         background: var(--card);
@@ -271,37 +302,44 @@
 </head>
 <body>
 <div class="page">
-    <header>
-        <h1>Paste Tool · Web Admin</h1>
-        <p class="subtitle">A chat-style clipboard bridge for text, images and videos. Messages sent from the phone appear here automatically — click Copy on a message to put it on the computer clipboard, or send text, images and videos from this computer to the phone.</p>
+    <header class="page-header">
+        <div>
+            <h1 data-i18n="title">Paste Tool · Web Admin</h1>
+            <p class="subtitle" data-i18n="subtitle">A chat-style clipboard bridge for text, images and videos. Messages sent from the phone appear here automatically — click Copy on a message to put it on the computer clipboard, or send text, images and videos from this computer to the phone.</p>
+        </div>
+        <div class="lang-switch" role="group" aria-label="Language">
+            <button id="langEnButton" type="button" class="lang-btn active" aria-pressed="true">English</button>
+            <button id="langZhButton" type="button" class="lang-btn" aria-pressed="false">中文简体</button>
+        </div>
     </header>
 
     <section class="card">
         <div class="chat-header">
-            <h2>Conversation <span id="chatCount" class="count"></span></h2>
-            <button id="clearAllButton" type="button" class="small danger">Clear all</button>
+            <h2><span data-i18n="conversation">Conversation</span> <span id="chatCount" class="count"></span></h2>
+            <button id="clearAllButton" type="button" class="small danger" data-i18n="clearAll">Clear all</button>
         </div>
         <div id="chatMessage" class="message chat-message" role="status" aria-live="polite"></div>
         <div id="chatScroll" class="chat-scroll">
-            <div id="chatEmpty" class="chat-empty">
+            <div id="chatEmpty" class="chat-empty" data-i18n-html="emptyChat">
                 No messages yet.<br>
-                Send text, an image or a video with the composer below, or copy something on the phone and tap Send phone clipboard in the app.
+                Send text, an image or a video with the composer below, or use + on the phone to send an image or video.
             </div>
             <div id="chatList"></div>
         </div>
         <form id="sendForm" class="composer" autocomplete="off">
             <div id="sendMessage" class="message" role="status" aria-live="polite"></div>
             <textarea id="sendText" class="composer-input" spellcheck="false"
+                data-i18n-placeholder="composerPlaceholder"
                 placeholder="Type or paste a message to send to the phone (Ctrl+V)..."></textarea>
             <div class="composer-footer">
-                <span class="hint-inline">Ctrl+Enter sends. You can also paste or drop an image/video here, or click Send image / Send video (image max 10 MB, video max 100 MB).</span>
+                <span class="hint-inline" data-i18n="hint">Ctrl+Enter sends. You can also paste or drop an image/video here, or click Send image / Send video (image max 10 MB, video max 100 MB).</span>
                 <div class="form-actions">
-                    <button id="clearSendButton" type="button">Clear</button>
-                    <button id="sendImageButton" type="button">Send image</button>
+                    <button id="clearSendButton" type="button" data-i18n="clear">Clear</button>
+                    <button id="sendImageButton" type="button" data-i18n="sendImage">Send image</button>
                     <input id="sendImageInput" type="file" accept="image/*" hidden>
-                    <button id="sendVideoButton" type="button">Send video</button>
+                    <button id="sendVideoButton" type="button" data-i18n="sendVideo">Send video</button>
                     <input id="sendVideoInput" type="file" accept="video/*" hidden>
-                    <button id="sendButton" type="submit" class="primary">Send to phone</button>
+                    <button id="sendButton" type="submit" class="primary" data-i18n="sendToPhone">Send to phone</button>
                 </div>
             </div>
         </form>
@@ -320,6 +358,127 @@
     var stickToBottom = true;
     var MAX_IMAGE_BYTES = 10 * 1024 * 1024;
     var MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+    var LANG_KEY = 'pasteToolWebLang';
+
+    var I18N = {
+        en: {
+            title: 'Paste Tool · Web Admin',
+            subtitle: 'A chat-style clipboard bridge for text, images and videos. Messages sent from the phone appear here automatically — click Copy on a message to put it on the computer clipboard, or send text, images and videos from this computer to the phone.',
+            conversation: 'Conversation',
+            clearAll: 'Clear all',
+            clearAllConfirm: 'Clear the whole conversation on the phone?',
+            emptyChat: 'No messages yet.<br>Send text, an image or a video with the composer below, or use + on the phone to send an image or video.',
+            composerPlaceholder: 'Type or paste a message to send to the phone (Ctrl+V)...',
+            hint: 'Ctrl+Enter sends. You can also paste or drop an image/video here, or click Send image / Send video (image max 10 MB, video max 100 MB).',
+            clear: 'Clear',
+            sendImage: 'Send image',
+            sendVideo: 'Send video',
+            sendToPhone: 'Send to phone',
+            phone: 'Phone',
+            computer: 'Computer',
+            copy: 'Copy',
+            copied: 'Copied ✓',
+            save: 'Save',
+            delete: 'Delete',
+            sharedImage: 'Shared image',
+            msgImageCopied: 'Image copied to computer clipboard',
+            msgCopyImageFailed: 'Copy image failed — use Save instead',
+            msgTextCopied: 'Copied to computer clipboard',
+            msgCopyFailed: 'Copy failed — select the text and press Ctrl+C',
+            msgMissingToken: 'The address is missing its token',
+            msgOnlyImages: 'Only image files can be sent here',
+            msgOnlyVideos: 'Only video files can be sent here',
+            msgImageTooLarge: 'Image is too large (max 10 MB)',
+            msgVideoTooLarge: 'Video is too large (max 100 MB)',
+            msgImageUploadFailed: 'Image upload failed',
+            msgVideoUploadFailed: 'Video upload failed',
+            msgImageSent: 'Image sent to phone',
+            msgVideoSent: 'Video sent to phone',
+            msgTextRequired: 'Text is required',
+            msgSentToPhone: 'Sent to phone',
+            msgClearedAll: 'Cleared all messages',
+            msgRequestFailed: 'Request failed'
+        },
+        zh: {
+            title: '粘贴工具 · 网页管理',
+            subtitle: '聊天式剪贴板桥接工具，支持文字、图片和视频。手机发来的消息会自动显示在这里——点击消息上的“复制”即可复制到电脑剪贴板，也可以从电脑向手机发送文字、图片和视频。',
+            conversation: '对话',
+            clearAll: '清空',
+            clearAllConfirm: '确定清空手机上的全部对话吗？',
+            emptyChat: '还没有消息。<br>使用下方输入框发送文字、图片或视频，或者在手机上点击 + 发送图片或视频。',
+            composerPlaceholder: '输入或粘贴要发送到手机的消息（Ctrl+V）...',
+            hint: 'Ctrl+Enter 发送。也可以在此粘贴或拖入图片/视频，或点击发送图片 / 发送视频（图片最大 10 MB，视频最大 100 MB）。',
+            clear: '清空',
+            sendImage: '发送图片',
+            sendVideo: '发送视频',
+            sendToPhone: '发送到手机',
+            phone: '手机',
+            computer: '电脑',
+            copy: '复制',
+            copied: '已复制 ✓',
+            save: '保存',
+            delete: '删除',
+            sharedImage: '分享的图片',
+            msgImageCopied: '图片已复制到电脑剪贴板',
+            msgCopyImageFailed: '复制图片失败——请使用“保存”',
+            msgTextCopied: '已复制到电脑剪贴板',
+            msgCopyFailed: '复制失败——请手动选中文字后按 Ctrl+C',
+            msgMissingToken: '地址缺少令牌',
+            msgOnlyImages: '这里只能发送图片文件',
+            msgOnlyVideos: '这里只能发送视频文件',
+            msgImageTooLarge: '图片过大（最大 10 MB）',
+            msgVideoTooLarge: '视频过大（最大 100 MB）',
+            msgImageUploadFailed: '图片上传失败',
+            msgVideoUploadFailed: '视频上传失败',
+            msgImageSent: '图片已发送到手机',
+            msgVideoSent: '视频已发送到手机',
+            msgTextRequired: '请输入文字内容',
+            msgSentToPhone: '已发送到手机',
+            msgClearedAll: '已清空全部消息',
+            msgRequestFailed: '请求失败'
+        }
+    };
+
+    var currentLang = 'en';
+    try {
+        var savedLang = window.localStorage.getItem(LANG_KEY);
+        if (savedLang === 'en' || savedLang === 'zh') {
+            currentLang = savedLang;
+        }
+    } catch (e) {
+        currentLang = 'en';
+    }
+
+    function t(key) {
+        var table = I18N[currentLang] || I18N.en;
+        if (Object.prototype.hasOwnProperty.call(table, key)) {
+            return table[key];
+        }
+        return I18N.en[key] || key;
+    }
+
+    var SERVER_ERROR_ZH = {
+        'Invalid token': '令牌无效',
+        'Text is required': '请输入文字内容',
+        'Only image uploads are supported': '仅支持上传图片',
+        'Only video uploads are supported': '仅支持上传视频',
+        'Image is empty': '图片为空',
+        'Video is empty': '视频为空',
+        'Not a valid image': '不是有效的图片',
+        'Not a valid video': '不是有效的视频',
+        'Image is too large (max 10 MB)': '图片过大（最大 10 MB）',
+        'Video is too large (max 100 MB)': '视频过大（最大 100 MB）',
+        'Clip not found': '消息不存在',
+        'Media not found': '文件不存在',
+        'API not found': '接口不存在'
+    };
+
+    function translateServerError(message) {
+        if (currentLang !== 'zh' || !message) {
+            return message;
+        }
+        return SERVER_ERROR_ZH[message] || message;
+    }
 
     var chatCount = document.getElementById('chatCount');
     var chatMessage = document.getElementById('chatMessage');
@@ -327,6 +486,8 @@
     var chatEmpty = document.getElementById('chatEmpty');
     var chatList = document.getElementById('chatList');
     var clearAllButton = document.getElementById('clearAllButton');
+    var langEnButton = document.getElementById('langEnButton');
+    var langZhButton = document.getElementById('langZhButton');
 
     var sendForm = document.getElementById('sendForm');
     var sendMessage = document.getElementById('sendMessage');
@@ -369,9 +530,16 @@
         }
     }
 
+    function clearMessage(element) {
+        var timer = messageTimers.get(element);
+        if (timer) clearTimeout(timer);
+        element.textContent = '';
+        element.className = 'message' + (element === chatMessage ? ' chat-message' : '');
+    }
+
     async function api(path, method, body) {
         if (!token) {
-            throw new Error('The address is missing its token');
+            throw new Error(t('msgMissingToken'));
         }
         var separator = path.indexOf('?') >= 0 ? '&' : '?';
         var url = path + separator + 'token=' + encodeURIComponent(token);
@@ -388,7 +556,9 @@
             data = null;
         }
         if (!response.ok) {
-            throw new Error((data && data.error) || ('Request failed (' + response.status + ')'));
+            throw new Error((data && data.error)
+                ? translateServerError(data.error)
+                : (t('msgRequestFailed') + ' (' + response.status + ')'));
         }
         return data;
     }
@@ -518,22 +688,19 @@
 
     async function uploadMedia(file, kind) {
         if (!token) {
-            showMessage(sendMessage, 'The address is missing its token', true);
+            showMessage(sendMessage, t('msgMissingToken'), true);
             return;
         }
         var isVideo = kind === 'video';
         var prefix = isVideo ? 'video/' : 'image/';
-        var noun = isVideo ? 'Video' : 'Image';
         var mime = guessMime(file);
         if (!mime || mime.indexOf(prefix) !== 0) {
-            showMessage(sendMessage, 'Only ' + (isVideo ? 'video' : 'image') +
-                ' files can be sent here', true);
+            showMessage(sendMessage, t(isVideo ? 'msgOnlyVideos' : 'msgOnlyImages'), true);
             return;
         }
         var maxBytes = isVideo ? MAX_VIDEO_BYTES : MAX_IMAGE_BYTES;
         if (file.size > maxBytes) {
-            showMessage(sendMessage, noun + ' is too large (max ' +
-                (isVideo ? '100 MB' : '10 MB') + ')', true);
+            showMessage(sendMessage, t(isVideo ? 'msgVideoTooLarge' : 'msgImageTooLarge'), true);
             return;
         }
         sendButton.disabled = true;
@@ -554,10 +721,12 @@
                 data = null;
             }
             if (!response.ok) {
-                throw new Error((data && data.error) ||
-                    (noun + ' upload failed (' + response.status + ')'));
+                var failure = isVideo ? t('msgVideoUploadFailed') : t('msgImageUploadFailed');
+                throw new Error((data && data.error)
+                    ? translateServerError(data.error)
+                    : (failure + ' (' + response.status + ')'));
             }
-            showMessage(sendMessage, noun + ' sent to phone', false);
+            showMessage(sendMessage, t(isVideo ? 'msgVideoSent' : 'msgImageSent'), false);
             await loadClips(true, true);
         } catch (e) {
             showMessage(sendMessage, e.message, true);
@@ -580,7 +749,7 @@
 
         var sender = document.createElement('div');
         sender.className = 'msg-sender';
-        sender.textContent = fromPhone ? 'Phone' : 'Computer';
+        sender.textContent = fromPhone ? t('phone') : t('computer');
         bubble.appendChild(sender);
 
         var imageEl = null;
@@ -590,7 +759,7 @@
             imageEl = document.createElement('img');
             imageEl.className = 'bubble-image';
             imageEl.src = mediaFileUrl;
-            imageEl.alt = 'Shared image';
+            imageEl.alt = t('sharedImage');
             imageEl.loading = 'lazy';
             imageEl.addEventListener('click', function () {
                 window.open(mediaFileUrl, '_blank', 'noopener');
@@ -634,27 +803,27 @@
             var copyButton = document.createElement('button');
             copyButton.type = 'button';
             copyButton.className = 'bubble-btn';
-            copyButton.textContent = 'Copy';
+            copyButton.textContent = t('copy');
             copyButton.addEventListener('click', async function () {
                 var ok;
                 if (isImage) {
                     ok = await copyImage(imageEl, mediaFileUrl);
-                    if (ok) {
-                        showMessage(chatMessage, 'Image copied to computer clipboard', false);
-                    } else {
-                        showMessage(chatMessage, 'Copy image failed — use Save instead', true);
-                    }
+                    showMessage(
+                        chatMessage,
+                        ok ? t('msgImageCopied') : t('msgCopyImageFailed'),
+                        !ok
+                    );
                 } else {
                     ok = await copyText(clip.content);
-                    if (ok) {
-                        showMessage(chatMessage, 'Copied to computer clipboard', false);
-                    } else {
-                        showMessage(chatMessage, 'Copy failed — select the text and press Ctrl+C', true);
-                    }
+                    showMessage(
+                        chatMessage,
+                        ok ? t('msgTextCopied') : t('msgCopyFailed'),
+                        !ok
+                    );
                 }
                 if (ok) {
-                    copyButton.textContent = 'Copied ✓';
-                    setTimeout(function () { copyButton.textContent = 'Copy'; }, 1500);
+                    copyButton.textContent = t('copied');
+                    setTimeout(function () { copyButton.textContent = t('copy'); }, 1500);
                 }
             });
             footer.appendChild(copyButton);
@@ -668,14 +837,14 @@
             saveLink.href = mediaFileUrl;
             saveLink.download = 'paste-' + (isVideo ? 'video' : 'image') + '-' +
                 clip.id + '.' + mediaExt(clip);
-            saveLink.textContent = 'Save';
+            saveLink.textContent = t('save');
             footer.appendChild(saveLink);
         }
 
         var deleteButton = document.createElement('button');
         deleteButton.type = 'button';
         deleteButton.className = 'bubble-btn';
-        deleteButton.textContent = 'Delete';
+        deleteButton.textContent = t('delete');
         deleteButton.addEventListener('click', async function () {
             deleteButton.disabled = true;
             try {
@@ -741,11 +910,54 @@
         }
     }
 
+    function applyLanguage() {
+        document.documentElement.lang = currentLang === 'zh' ? 'zh-CN' : 'en';
+        document.title = t('title');
+        var textNodes = document.querySelectorAll('[data-i18n]');
+        for (var i = 0; i < textNodes.length; i++) {
+            textNodes[i].textContent = t(textNodes[i].getAttribute('data-i18n'));
+        }
+        var htmlNodes = document.querySelectorAll('[data-i18n-html]');
+        for (var j = 0; j < htmlNodes.length; j++) {
+            htmlNodes[j].innerHTML = t(htmlNodes[j].getAttribute('data-i18n-html'));
+        }
+        var placeholders = document.querySelectorAll('[data-i18n-placeholder]');
+        for (var k = 0; k < placeholders.length; k++) {
+            placeholders[k].setAttribute(
+                'placeholder',
+                t(placeholders[k].getAttribute('data-i18n-placeholder'))
+            );
+        }
+        langEnButton.classList.toggle('active', currentLang === 'en');
+        langZhButton.classList.toggle('active', currentLang === 'zh');
+        langEnButton.setAttribute('aria-pressed', currentLang === 'en' ? 'true' : 'false');
+        langZhButton.setAttribute('aria-pressed', currentLang === 'zh' ? 'true' : 'false');
+        renderClips();
+    }
+
+    function setLanguage(lang) {
+        if (lang !== 'en' && lang !== 'zh') {
+            return;
+        }
+        if (lang === currentLang) {
+            return;
+        }
+        currentLang = lang;
+        try {
+            window.localStorage.setItem(LANG_KEY, lang);
+        } catch (e) {
+            // ignore storage errors
+        }
+        clearMessage(sendMessage);
+        clearMessage(chatMessage);
+        applyLanguage();
+    }
+
     sendForm.addEventListener('submit', async function (ev) {
         ev.preventDefault();
         var content = sendText.value;
         if (!content.trim()) {
-            showMessage(sendMessage, 'Text is required', true);
+            showMessage(sendMessage, t('msgTextRequired'), true);
             sendText.focus();
             return;
         }
@@ -753,7 +965,7 @@
         try {
             await api('/api/clips', 'POST', { content: content });
             sendText.value = '';
-            showMessage(sendMessage, 'Sent to phone', false);
+            showMessage(sendMessage, t('msgSentToPhone'), false);
             await loadClips(true, true);
             sendText.focus();
         } catch (e) {
@@ -772,7 +984,7 @@
 
     clearSendButton.addEventListener('click', function () {
         sendText.value = '';
-        showMessage(sendMessage, '', false);
+        clearMessage(sendMessage);
         sendText.focus();
     });
 
@@ -848,16 +1060,24 @@
     });
 
     clearAllButton.addEventListener('click', async function () {
-        if (!window.confirm('Clear the whole conversation on the phone?')) {
+        if (!window.confirm(t('clearAllConfirm'))) {
             return;
         }
         try {
             await api('/api/clips', 'DELETE');
-            showMessage(chatMessage, 'Cleared all messages', false);
+            showMessage(chatMessage, t('msgClearedAll'), false);
             await loadClips(true, false);
         } catch (e) {
             showMessage(chatMessage, e.message, true);
         }
+    });
+
+    langEnButton.addEventListener('click', function () {
+        setLanguage('en');
+    });
+
+    langZhButton.addEventListener('click', function () {
+        setLanguage('zh');
     });
 
     document.addEventListener('visibilitychange', function () {
@@ -866,6 +1086,7 @@
         }
     });
 
+    applyLanguage();
     loadClips(true, true);
     setInterval(function () {
         if (!document.hidden) {

@@ -19,6 +19,7 @@ A chat-style, two-way clipboard bridge for text, images and videos between your 
   - Keyboard-aware layout (composer stays above the soft keyboard).
 - **Web Admin over Wi-Fi** (computer browser):
   - Tap the **WiFi icon** in the phone's header (left of the gear) to open **Web Admin**, then start the embedded HTTP server (NanoHTTPD) and show a URL with an access token.
+  - **Language switch (English / 中文简体)**: buttons at the top right of the webpage switch the page language and save the choice in the browser's `localStorage` (`pasteToolWebLang`); all headings, buttons, placeholders, sender names, status messages, confirmations and server errors are translated.
   - **Conversation view**: live chat thread (auto-refreshes every 1.5 s) showing text, image and video messages with sender names (**Phone** / **Computer**); messages from the phone appear on the left, messages sent from the computer on the right.
   - Every text bubble has **Copy** (uses an `execCommand('copy')` fallback so it works over the local `http://` address) and **Delete**. Image bubbles have **Copy** (best effort, see below), **Save** (downloads the image) and **Delete** — except images sent from this computer, which only have **Copy** and **Delete** because they already exist on the computer. Clicking an image opens it full size. Video bubbles have an inline HTML5 `<video>` player with controls and **Delete**; videos sent from the phone also have **Save** (download), while videos sent from this computer only have **Delete**. **Clear all** empties the conversation.
   - **Composer** at the bottom: type or paste text and click **Send to phone** (or Ctrl+Enter); send an image or video by pasting it anywhere on the page, dragging and dropping it, or clicking **Send image** / **Send video**. Images are limited to 10 MB and videos to 100 MB.
@@ -29,6 +30,7 @@ A chat-style, two-way clipboard bridge for text, images and videos between your 
 - **Settings (gear icon, top right)**: the Settings dialog and its Theme / Font size / Help dialogs use the selected theme's colors and surface (`MaterialAlertDialogBuilder`).
   - **Themes**: Light (default), Dark, Mori Soft, and Mori Forest; bubble colors adapt to each theme; the choice is saved across launches.
   - **Font size**: choose Small, Default, Large, or Extra large; saved across launches.
+  - **Language**: choose **English** or **简体中文**; the whole app UI (screens, dialogs, notifications, help) switches immediately and the choice is saved across launches (`language_prefs`). App strings live in `res/values/strings.xml` (English) and `res/values-zh-rCN/strings.xml` (Simplified Chinese); `BaseActivity` wraps the context with the saved locale.
   - **Help & instructions**: the home guide explaining the two-way workflow.
 
 ## Screens
