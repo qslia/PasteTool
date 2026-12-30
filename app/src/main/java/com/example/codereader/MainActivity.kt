@@ -300,6 +300,19 @@ class MainActivity : BaseActivity() {
             } else {
                 saveView.visibility = View.GONE
             }
+
+            // Long-press any part of the message to show the Delete action.
+            val longClick = View.OnLongClickListener { anchor ->
+                showMessageContextMenu(anchor, clip)
+                true
+            }
+            bubble.setOnLongClickListener(longClick)
+            senderView.setOnLongClickListener(longClick)
+            contentView.setOnLongClickListener(longClick)
+            imageView.setOnLongClickListener(longClick)
+            videoContainer.setOnLongClickListener(longClick)
+            videoView.setOnLongClickListener(longClick)
+            timeView.setOnLongClickListener(longClick)
             messageList.addView(itemView)
         }
         messageScrollView.post {
@@ -328,6 +341,28 @@ class MainActivity : BaseActivity() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             Toast.makeText(this, R.string.copied_to_phone, Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun showMessageContextMenu(anchor: View, clip: Clip) {
+        val popup = PopupMenu(this, anchor)
+        popup.menu.add(0, MENU_DELETE_MESSAGE, 0, R.string.delete_message)
+        popup.setOnMenuItemClickListener { item ->
+            if (item.itemId == MENU_DELETE_MESSAGE) {
+                deleteMessage(clip)
+                true
+            } else {
+                false
+            }
+        }
+        popup.show()
+    }
+
+    private fun deleteMessage(clip: Clip) {
+        stopInlineVideo()
+        val deleted = dbHelper.deleteClip(clip.id)
+        val messageRes = if (deleted) R.string.message_deleted else R.string.message_delete_failed
+        Toast.makeText(this, messageRes, Toast.LENGTH_SHORT).show()
+        refreshClips()
     }
 
     private fun showAddMediaMenu(anchor: View) {
@@ -1049,6 +1084,7 @@ class MainActivity : BaseActivity() {
         private const val SAVE_ALBUM = "PasteTool"
         private const val MENU_PICK_IMAGE = 1
         private const val MENU_PICK_VIDEO = 2
+        private const val MENU_DELETE_MESSAGE = 3
         private const val VIDEO_REVEAL_FALLBACK_MS = 300L
     }
 }

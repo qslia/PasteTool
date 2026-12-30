@@ -9,6 +9,8 @@ A chat-style, two-way clipboard bridge for text, images and videos between your 
 - **Computer → phone**: send text, an image or a video from the computer webpage; it appears as an incoming bubble in the phone conversation, where you tap **Copy** or **Save** (and tap images/videos to open them).
 - **Phone → computer**: type a message in the phone composer, or tap the **+** button next to **Send** and choose **Pick image** / **Pick video** to send media from the phone; it appears automatically in the webpage conversation, where you click **Copy** or **Save**.
 
+> **Caution**: All messages and media are stored only in the app's storage space on the phone. Uninstalling or deleting the app deletes all messages and media files too — save anything you want to keep first.
+
 ## UI Sketches
 
 Hand-drawn vector wireframes of the two sides (not screenshots):
@@ -25,6 +27,7 @@ Hand-drawn vector wireframes of the two sides (not screenshots):
 - **Conversation on the phone**:
   - Chat bubbles show the sender name (**Phone** or **Computer**): messages sent from this phone are on the right (accent color); messages sent from the computer are on the left. Text bubbles have a **Copy** action; received image/video bubbles have **Copy** (puts the file on the phone clipboard through a `FileProvider` URI) and **Save** (writes it to the phone gallery under `Pictures/PasteTool` for images or `Movies/PasteTool` for videos). On Android 10+ saving uses `MediaStore` with no permission; on Android 7–9 it asks for storage permission. Saved files are named `paste_YYYYMMDD_HHmmss.<ext>`.
   - **Composer at the bottom**: type a message and tap **Send**; tap the **+** button to the right of **Send** to open a menu with **Pick image** and **Pick video** (system picker). Images and videos chosen there are sent to the computer immediately.
+  - **Delete on the phone**: long-press any message bubble (text, image or video) to show a **Delete message** menu; tapping **Delete message** removes the message from SQLite and deletes its stored media/thumbnail file.
   - **Images**: stored privately in the app, shown as scaled previews in the chat, and removed from storage when the message is deleted. Maximum image size is 10 MB.
   - **Videos**: stored privately in the app, shown as a thumbnail preview in the chat (first key frame extracted with `MediaMetadataRetriever`, cached as a JPEG next to the video, centered play badge, duration and file size pill), and removed from storage (along with its cached thumbnail) when the message is deleted. Maximum video size is 100 MB; videos are validated with `MediaMetadataRetriever` (playable MP4/MOV/WebM/MKV/3GP/AVI depending on the phone's codecs) when sent or received.
   - **Full-screen image viewer**: tap any image bubble to open it full screen (dark background, sender shown in the top bar). Pinch to zoom, double-tap to toggle between fit and 2.5× zoom, drag to pan, Back or the arrow to close. The screen stays on while viewing.
