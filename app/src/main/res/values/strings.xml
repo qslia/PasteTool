@@ -32,6 +32,8 @@
     <string name="message_required">Text is required</string>
     <string name="sent_to_computer">Sent to the computer</string>
     <string name="already_latest_clip">That text is already the latest message.</string>
+    <string name="sender_phone">Phone</string>
+    <string name="sender_computer">Computer</string>
     <string name="image_message">Shared image</string>
     <string name="image_unavailable">Image is unavailable</string>
     <string name="copied_image_to_phone">Image copied to phone clipboard</string>

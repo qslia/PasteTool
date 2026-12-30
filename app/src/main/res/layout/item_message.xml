@@ -16,6 +16,14 @@
         android:paddingEnd="12dp"
         android:paddingBottom="6dp">
 
+        <TextView
+            android:id="@+id/messageSenderTextView"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="2dp"
+            android:textSize="12sp"
+            android:textStyle="bold" />
+
         <ImageView
             android:id="@+id/messageImageView"
             android:layout_width="wrap_content"

@@ -139,6 +139,12 @@
         cursor: zoom-in;
         background: rgba(0, 0, 0, 0.06);
     }
+    .msg-sender {
+        margin-bottom: 4px;
+        font-size: 11px;
+        font-weight: 700;
+        opacity: 0.85;
+    }
     .msg-footer {
         display: flex;
         align-items: center;
@@ -537,6 +543,11 @@
         var bubble = document.createElement('div');
         bubble.className = 'bubble ' + (fromPhone ? 'phone' : 'computer');
 
+        var sender = document.createElement('div');
+        sender.className = 'msg-sender';
+        sender.textContent = fromPhone ? 'Phone' : 'Computer';
+        bubble.appendChild(sender);
+
         var imageEl = null;
         var imageUrl = null;
         if (isImage) {
@@ -567,8 +578,7 @@
 
         var time = document.createElement('span');
         time.className = 'msg-time';
-        time.textContent = formatTime(clip.createdAt) + ' · ' +
-            (fromPhone ? 'from phone' : 'from computer');
+        time.textContent = formatTime(clip.createdAt);
         footer.appendChild(time);
 
         var copyButton = document.createElement('button');

@@ -181,6 +181,7 @@ class MainActivity : BaseActivity() {
             val itemView = inflater.inflate(R.layout.item_message, messageList, false)
             val row = itemView.findViewById<LinearLayout>(R.id.messageRow)
             val bubble = itemView.findViewById<LinearLayout>(R.id.messageBubble)
+            val senderView = itemView.findViewById<TextView>(R.id.messageSenderTextView)
             val imageView = itemView.findViewById<ImageView>(R.id.messageImageView)
             val contentView = itemView.findViewById<TextView>(R.id.messageContentTextView)
             val timeView = itemView.findViewById<TextView>(R.id.messageTimeTextView)
@@ -197,6 +198,11 @@ class MainActivity : BaseActivity() {
             } else {
                 resolveThemeColor(R.attr.colorOnBubbleComputer)
             }
+            senderView.text = getString(
+                if (fromPhone) R.string.sender_phone else R.string.sender_computer
+            )
+            senderView.setTextColor(contentColor)
+            senderView.alpha = 0.85f
 
             if (clip.isImage) {
                 val bitmap = clip.fileName?.let { ClipMedia.decodeBitmap(this, it) }
