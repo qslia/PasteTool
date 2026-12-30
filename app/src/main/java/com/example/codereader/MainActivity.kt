@@ -26,9 +26,11 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.MediaController
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.VideoView
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
@@ -60,6 +62,7 @@ class MainActivity : BaseActivity() {
     private lateinit var sendClipboardButton: Button
     private lateinit var sendMessageButton: Button
     private lateinit var sendStatusTextView: TextView
+    private var activeVideoView: VideoView? = null
 
     private val timeFormatToday = SimpleDateFormat("HH:mm", Locale.getDefault())
     private val timeFormatWithDate = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
@@ -167,7 +170,17 @@ class MainActivity : BaseActivity() {
         super.onStop()
     }
 
+    override fun onPause() {
+        super.onPause()
+        activeVideoView?.let { video ->
+            if (video.isPlaying) {
+                video.pause()
+            }
+        }
+    }
+
     override fun onDestroy() {
+        stopInlineVideo()
         statusHandler.removeCallbacks(hideStatusRunnable)
         dbHelper.close()
         super.onDestroy()
@@ -180,6 +193,7 @@ class MainActivity : BaseActivity() {
     }
 
     private fun renderMessages(clips: List<Clip>) {
+        stopInlineVideo()
         messageList.removeAllViews()
         val isEmpty = clips.isEmpty()
         emptyTextView.visibility = if (isEmpty) View.VISIBLE else View.GONE
@@ -202,6 +216,8 @@ class MainActivity : BaseActivity() {
             val videoIcon = itemView.findViewById<ImageView>(R.id.messageVideoIcon)
             val videoTitle = itemView.findViewById<TextView>(R.id.messageVideoTitle)
             val videoMeta = itemView.findViewById<TextView>(R.id.messageVideoMeta)
+            val videoView = itemView.findViewById<VideoView>(R.id.messageVideoView)
+            val fullscreenView = itemView.findViewById<TextView>(R.id.messageVideoFullscreenButton)
             val timeView = itemView.findViewById<TextView>(R.id.messageTimeTextView)
             val copyView = itemView.findViewById<TextView>(R.id.messageCopyButton)
             val saveView = itemView.findViewById<TextView>(R.id.messageSaveButton)
@@ -222,6 +238,7 @@ class MainActivity : BaseActivity() {
             senderView.setTextColor(contentColor)
             senderView.alpha = 0.85f
 
+            fullscreenView.visibility = View.GONE
             if (clip.isVideo) {
                 imageView.visibility = View.GONE
                 contentView.visibility = View.GONE
@@ -237,7 +254,12 @@ class MainActivity : BaseActivity() {
                 } else {
                     getString(R.string.video_meta_format, duration, size)
                 }
-                videoContainer.setOnClickListener { openVideoPlayer(clip) }
+                videoContainer.setOnClickListener { toggleInlineVideo(clip, videoView) }
+                fullscreenView.visibility = View.VISIBLE
+                fullscreenView.setOnClickListener {
+                    stopInlineVideo()
+                    openVideoPlayer(clip)
+                }
             } else if (clip.isImage) {
                 val bitmap = clip.fileName?.let { ClipMedia.decodeBitmap(this, it) }
                 if (bitmap != null) {
@@ -340,6 +362,80 @@ class MainActivity : BaseActivity() {
                 .putExtra(ImageViewerActivity.EXTRA_FILE_NAME, fileName)
                 .putExtra(ImageViewerActivity.EXTRA_SENDER, sender)
         )
+    }
+
+    /**
+     * Plays/pauses a video directly inside its chat bubble. Only one inline video plays
+     * at a time; the bubble's Full screen action opens [VideoPlayerActivity] instead.
+     */
+    private fun toggleInlineVideo(clip: Clip, videoView: VideoView) {
+        val active = activeVideoView
+        if (active === videoView && videoView.visibility == View.VISIBLE) {
+            if (videoView.isPlaying) {
+                videoView.pause()
+            } else {
+                val duration = videoView.duration
+                if (duration > 0 && videoView.currentPosition >= duration - 250) {
+                    videoView.seekTo(0)
+                }
+                videoView.start()
+            }
+            return
+        }
+        stopInlineVideo()
+
+        val fileName = clip.fileName
+        if (fileName.isNullOrEmpty()) {
+            Toast.makeText(this, R.string.video_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val file = ClipMedia.fileFor(this, fileName)
+        if (!file.exists()) {
+            Toast.makeText(this, R.string.video_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        sizeInlineVideo(videoView, clip)
+        val controller = MediaController(this)
+        controller.setAnchorView(videoView)
+        videoView.setMediaController(controller)
+        videoView.setOnPreparedListener { player ->
+            player.isLooping = false
+            videoView.start()
+        }
+        videoView.setOnErrorListener { _, _, _ ->
+            Toast.makeText(this, R.string.video_play_failed, Toast.LENGTH_SHORT).show()
+            true
+        }
+        videoView.visibility = View.VISIBLE
+        videoView.setVideoPath(file.absolutePath)
+        videoView.requestFocus()
+        activeVideoView = videoView
+    }
+
+    private fun sizeInlineVideo(videoView: VideoView, clip: Clip) {
+        val metrics = resources.displayMetrics
+        val maxWidth = (metrics.widthPixels * 0.68f).toInt()
+        val maxHeight = (metrics.heightPixels * 0.32f).toInt()
+        var width = clip.width
+        var height = clip.height
+        if (width <= 0 || height <= 0) {
+            width = 16
+            height = 9
+        }
+        val scale = minOf(maxWidth.toFloat() / width, maxHeight.toFloat() / height)
+        val params = videoView.layoutParams
+        params.width = (width * scale).toInt()
+        params.height = (height * scale).toInt()
+        videoView.layoutParams = params
+    }
+
+    private fun stopInlineVideo() {
+        activeVideoView?.let { video ->
+            runCatching { video.stopPlayback() }
+            video.visibility = View.GONE
+        }
+        activeVideoView = null
     }
 
     private fun openVideoPlayer(clip: Clip) {

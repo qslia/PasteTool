@@ -22,6 +22,7 @@
     <string name="pick_image">Pick image</string>
     <string name="pick_video">Pick video</string>
     <string name="video_message">Video</string>
+    <string name="full_screen">Full screen</string>
     <string name="video_unavailable">Video is unavailable</string>
     <string name="video_play_failed">Could not play the video</string>
     <string name="sending_video">Sending video…</string>
