@@ -47,4 +47,23 @@ class ClipValidatorTest {
         assertTrue(Clip(content = "from phone", source = Clip.SOURCE_PHONE).isFromPhone)
         assertFalse(Clip(content = "from web", source = Clip.SOURCE_COMPUTER).isFromPhone)
     }
+
+    @Test
+    fun clipTypeFlags() {
+        val text = Clip(content = "hello", source = Clip.SOURCE_PHONE)
+        assertFalse(text.isImage)
+        assertEquals(Clip.TYPE_TEXT, text.type)
+
+        val image = Clip(
+            content = "",
+            source = Clip.SOURCE_COMPUTER,
+            type = Clip.TYPE_IMAGE,
+            fileName = "img_test.png",
+            mimeType = "image/png",
+            width = 100,
+            height = 200,
+        )
+        assertTrue(image.isImage)
+        assertFalse(image.isFromPhone)
+    }
 }

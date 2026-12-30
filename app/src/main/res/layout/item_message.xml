@@ -16,6 +16,15 @@
         android:paddingEnd="12dp"
         android:paddingBottom="6dp">
 
+        <ImageView
+            android:id="@+id/messageImageView"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:adjustViewBounds="true"
+            android:contentDescription="@string/image_message"
+            android:scaleType="fitCenter"
+            android:visibility="gone" />
+
         <TextView
             android:id="@+id/messageContentTextView"
             android:layout_width="wrap_content"

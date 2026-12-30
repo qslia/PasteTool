@@ -1,16 +1,20 @@
 package com.example.codereader
 
+import android.content.Context
 import fi.iki.elonen.NanoHTTPD
 import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
+import java.io.FileInputStream
 import java.security.MessageDigest
 
 /**
- * Local web admin server: serves the paste-tool web page and the clip API.
+ * Local web admin server: serves the paste-tool web page, the clip API and stored images.
  *
- * The webpage posts clips with source "computer" (send to phone). Clips saved by the
- * phone app with source "phone" are returned by GET /api/clips and shown on the webpage.
+ * - POST /api/clips sends text from the computer to the phone (source "computer").
+ * - POST /api/clips/image uploads an image from the computer to the phone.
+ * - Clips saved by the phone app with source "phone" (text or image) are returned by
+ *   GET /api/clips; image clips point at GET /api/media/{fileName}.
  * Every request must carry the token generated at start.
  */
 class WebAdminServer(
@@ -19,6 +23,7 @@ class WebAdminServer(
     private val dbHelper: ClipDbHelper,
     private val token: String,
     private val htmlPage: String,
+    private val context: Context,
     private val onDataChanged: () -> Unit,
 ) : NanoHTTPD(hostname, port) {
 
@@ -47,9 +52,12 @@ class WebAdminServer(
                 }
                 session.method == Method.GET && uri == "/api/clips" -> handleList()
                 session.method == Method.POST && uri == "/api/clips" -> handleCreate(session)
+                session.method == Method.POST && uri == "/api/clips/image" ->
+                    handleImageCreate(session)
                 session.method == Method.DELETE && uri == "/api/clips" -> handleClear(session)
                 session.method == Method.DELETE && CLIP_ITEM_PATH.matches(uri) ->
                     handleDelete(parseId(uri))
+                session.method == Method.GET && MEDIA_PATH.matches(uri) -> handleMedia(uri)
                 else -> jsonError(Response.Status.NOT_FOUND, "API not found")
             }
         } catch (e: ApiException) {
@@ -103,6 +111,68 @@ class WebAdminServer(
         )
     }
 
+    private fun handleImageCreate(session: IHTTPSession): Response {
+        val contentType = session.headers["content-type"]
+            ?.substringBefore(';')
+            ?.trim()
+            ?.lowercase()
+            .orEmpty()
+        if (!contentType.startsWith("image/")) {
+            throw ApiException(Response.Status.BAD_REQUEST, "Only image uploads are supported")
+        }
+        val bytes = readBodyBytes(session, ClipMedia.MAX_IMAGE_BYTES)
+        if (bytes.isEmpty()) {
+            throw ApiException(Response.Status.BAD_REQUEST, "Image is empty")
+        }
+        val saved = try {
+            ClipMedia.saveImage(context, bytes)
+        } catch (e: IllegalArgumentException) {
+            throw ApiException(Response.Status.BAD_REQUEST, e.message ?: "Invalid image")
+        }
+        val created = try {
+            synchronized(dbLock) {
+                dbHelper.insertClip(
+                    content = "",
+                    source = Clip.SOURCE_COMPUTER,
+                    type = Clip.TYPE_IMAGE,
+                    fileName = saved.fileName,
+                    mimeType = saved.mimeType,
+                    width = saved.width,
+                    height = saved.height,
+                )
+            }
+        } catch (e: Exception) {
+            ClipMedia.deleteFile(context, saved.fileName)
+            throw e
+        }
+        onDataChanged()
+        return jsonResponse(
+            Response.Status.OK,
+            JSONObject().put("success", true).put("clip", created.toJson()),
+        )
+    }
+
+    private fun handleMedia(uri: String): Response {
+        val fileName = uri.substringAfterLast('/')
+        if (!ClipMedia.isValidFileName(fileName)) {
+            throw ApiException(Response.Status.BAD_REQUEST, "Invalid file name")
+        }
+        val file = ClipMedia.fileFor(context, fileName)
+        if (!file.exists() || !file.isFile) {
+            throw ApiException(Response.Status.NOT_FOUND, "Image not found")
+        }
+        val mime = ClipMedia.mimeTypeForFileName(fileName)
+        val response = newFixedLengthResponse(
+            Response.Status.OK,
+            mime,
+            FileInputStream(file),
+            file.length(),
+        )
+        response.addHeader("Cache-Control", "private, max-age=3600")
+        response.addHeader("Content-Disposition", "inline; filename=\"$fileName\"")
+        return response
+    }
+
     private fun handleClear(session: IHTTPSession): Response {
         val source = session.parameters["source"]?.firstOrNull()
         val count = synchronized(dbLock) {
@@ -146,12 +216,21 @@ class WebAdminServer(
     }
 
     private fun readBody(session: IHTTPSession): String {
+        val bytes = readBodyBytes(session, MAX_JSON_BODY_BYTES)
+        return String(bytes, Charsets.UTF_8)
+    }
+
+    private fun readBodyBytes(session: IHTTPSession, maxBytes: Int): ByteArray {
         val length = session.headers["content-length"]?.toIntOrNull() ?: 0
         if (length <= 0) {
-            return ""
+            return ByteArray(0)
         }
-        if (length > MAX_BODY_BYTES) {
-            throw ApiException(Response.Status.BAD_REQUEST, "Request body is too large")
+        if (length > maxBytes) {
+            val maxMb = maxBytes / (1024 * 1024)
+            throw ApiException(
+                Response.Status.BAD_REQUEST,
+                "Request body is too large (max $maxMb MB)",
+            )
         }
         val bytes = ByteArray(length)
         var offset = 0
@@ -163,15 +242,24 @@ class WebAdminServer(
             }
             offset += read
         }
-        return String(bytes, 0, offset, Charsets.UTF_8)
+        return if (offset == length) bytes else bytes.copyOf(offset)
     }
 
-    private fun Clip.toJson(): JSONObject =
-        JSONObject()
+    private fun Clip.toJson(): JSONObject {
+        val json = JSONObject()
             .put("id", id)
             .put("content", content)
             .put("source", source)
             .put("createdAt", createdAt)
+            .put("type", type)
+        if (isImage && !fileName.isNullOrEmpty()) {
+            json.put("mimeType", mimeType.orEmpty())
+            json.put("width", width)
+            json.put("height", height)
+            json.put("imageUrl", "/api/media/$fileName")
+        }
+        return json
+    }
 
     private fun JSONObject.stringOrEmpty(key: String): String =
         if (isNull(key)) "" else optString(key, "")
@@ -192,7 +280,8 @@ class WebAdminServer(
 
     companion object {
         private const val JSON_MIME = "application/json; charset=utf-8"
-        private const val MAX_BODY_BYTES = 1024 * 1024
+        private const val MAX_JSON_BODY_BYTES = 1024 * 1024
         private val CLIP_ITEM_PATH = Regex("^/api/clips/\\d+$")
+        private val MEDIA_PATH = Regex("^/api/media/[A-Za-z0-9][A-Za-z0-9_.-]*$")
     }
 }

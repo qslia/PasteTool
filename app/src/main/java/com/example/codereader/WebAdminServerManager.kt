@@ -60,7 +60,7 @@ object WebAdminServerManager {
                 var lastFailure: IOException? = null
                 for (offset in 0 until PORT_COUNT) {
                     val port = PORT_START + offset
-                    val candidate = WebAdminServer(ip, port, dbHelper, token, html) {
+                    val candidate = WebAdminServer(ip, port, dbHelper, token, html, appContext) {
                         notifyDataChanged(appContext)
                     }
                     try {

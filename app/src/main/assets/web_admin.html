@@ -130,6 +130,15 @@
         font-size: 14px;
         line-height: 1.5;
     }
+    .bubble-image {
+        display: block;
+        max-width: 100%;
+        max-height: 320px;
+        border-radius: 8px;
+        margin-bottom: 2px;
+        cursor: zoom-in;
+        background: rgba(0, 0, 0, 0.06);
+    }
     .msg-footer {
         display: flex;
         align-items: center;
@@ -171,12 +180,16 @@
         font-size: 13px;
     }
     .bubble-btn {
+        display: inline-flex;
+        align-items: center;
         height: 24px;
         padding: 0 9px;
         border-radius: 999px;
         background: transparent;
         font-size: 11px;
         line-height: 1;
+        text-decoration: none;
+        white-space: nowrap;
     }
     .bubble.phone .bubble-btn {
         border: 1px solid var(--border);
@@ -228,11 +241,13 @@
     .hint-inline {
         color: var(--muted);
         font-size: 13px;
+        line-height: 1.5;
     }
     .form-actions {
         display: flex;
         gap: 8px;
         margin-left: auto;
+        flex-wrap: wrap;
     }
     @media (max-width: 640px) {
         .bubble { max-width: 88%; }
@@ -243,7 +258,7 @@
 <div class="page">
     <header>
         <h1>Paste Tool · Web Admin</h1>
-        <p class="subtitle">A chat-style clipboard bridge. Messages sent from the phone appear here automatically — click Copy on any message to put it on the computer clipboard, or send text from this computer to the phone.</p>
+        <p class="subtitle">A chat-style clipboard bridge for text and images. Messages sent from the phone appear here automatically — click Copy on a message to put it on the computer clipboard, or send text and images from this computer to the phone.</p>
     </header>
 
     <section class="card">
@@ -255,7 +270,7 @@
         <div id="chatScroll" class="chat-scroll">
             <div id="chatEmpty" class="chat-empty">
                 No messages yet.<br>
-                Send text with the composer below, or copy text on the phone and tap Send phone clipboard in the app.
+                Send text or an image with the composer below, or copy something on the phone and tap Send phone clipboard in the app.
             </div>
             <div id="chatList"></div>
         </div>
@@ -264,9 +279,11 @@
             <textarea id="sendText" class="composer-input" spellcheck="false"
                 placeholder="Type or paste a message to send to the phone (Ctrl+V)..."></textarea>
             <div class="composer-footer">
-                <span class="hint-inline">Ctrl+Enter sends. Line breaks and indentation are kept exactly as pasted.</span>
+                <span class="hint-inline">Ctrl+Enter sends. You can also paste or drop an image here, or click Send image (max 10 MB).</span>
                 <div class="form-actions">
                     <button id="clearSendButton" type="button">Clear</button>
+                    <button id="sendImageButton" type="button">Send image</button>
+                    <input id="sendImageInput" type="file" accept="image/*" hidden>
                     <button id="sendButton" type="submit" class="primary">Send to phone</button>
                 </div>
             </div>
@@ -283,6 +300,8 @@
     var lastSignature = null;
     var messageTimers = new WeakMap();
     var pollInFlight = false;
+    var stickToBottom = true;
+    var MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 
     var chatCount = document.getElementById('chatCount');
     var chatMessage = document.getElementById('chatMessage');
@@ -295,6 +314,8 @@
     var sendMessage = document.getElementById('sendMessage');
     var sendText = document.getElementById('sendText');
     var sendButton = document.getElementById('sendButton');
+    var sendImageButton = document.getElementById('sendImageButton');
+    var sendImageInput = document.getElementById('sendImageInput');
     var clearSendButton = document.getElementById('clearSendButton');
 
     function pad2(value) {
@@ -382,18 +403,164 @@
         }
     }
 
+    async function convertBlobToPng(blob) {
+        try {
+            var bitmap = await createImageBitmap(blob);
+            var canvas = document.createElement('canvas');
+            canvas.width = bitmap.width;
+            canvas.height = bitmap.height;
+            canvas.getContext('2d').drawImage(bitmap, 0, 0);
+            return await new Promise(function (resolve) {
+                canvas.toBlob(function (result) { resolve(result); }, 'image/png');
+            });
+        } catch (e) {
+            return null;
+        }
+    }
+
+    function legacyCopyImage(imgEl) {
+        try {
+            var selection = window.getSelection();
+            var range = document.createRange();
+            range.selectNode(imgEl);
+            selection.removeAllRanges();
+            selection.addRange(range);
+            var ok = document.execCommand('copy');
+            selection.removeAllRanges();
+            return ok;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    async function copyImage(imgEl, url) {
+        if (navigator.clipboard && window.ClipboardItem && window.isSecureContext) {
+            try {
+                var response = await fetch(url);
+                if (response.ok) {
+                    var blob = await response.blob();
+                    if (blob.type !== 'image/png') {
+                        var pngBlob = await convertBlobToPng(blob);
+                        if (pngBlob) {
+                            blob = pngBlob;
+                        }
+                    }
+                    if (blob.type === 'image/png') {
+                        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+                        return true;
+                    }
+                }
+            } catch (e) {
+                // fall back to selecting the rendered image
+            }
+        }
+        return legacyCopyImage(imgEl);
+    }
+
+    function mediaUrl(clip) {
+        var url = clip.imageUrl || '';
+        return url + (url.indexOf('?') >= 0 ? '&' : '?') +
+            'token=' + encodeURIComponent(token);
+    }
+
+    function imageExt(clip) {
+        var mime = String(clip.mimeType || '').toLowerCase();
+        if (mime === 'image/jpeg') return 'jpg';
+        if (mime.indexOf('image/') === 0) return mime.slice(6);
+        var match = /\.([a-z0-9]+)$/i.exec(clip.imageUrl || '');
+        return match ? match[1].toLowerCase() : 'png';
+    }
+
+    function guessMime(file) {
+        if (file.type && file.type.indexOf('image/') === 0) {
+            return file.type;
+        }
+        var name = String(file.name || '').toLowerCase();
+        if (name.endsWith('.png')) return 'image/png';
+        if (name.endsWith('.jpg') || name.endsWith('.jpeg')) return 'image/jpeg';
+        if (name.endsWith('.webp')) return 'image/webp';
+        if (name.endsWith('.gif')) return 'image/gif';
+        if (name.endsWith('.bmp')) return 'image/bmp';
+        if (name.endsWith('.heic') || name.endsWith('.heif')) return 'image/heic';
+        return file.type || '';
+    }
+
+    async function uploadImage(file) {
+        if (!token) {
+            showMessage(sendMessage, 'The address is missing its token', true);
+            return;
+        }
+        var mime = guessMime(file);
+        if (!mime || mime.indexOf('image/') !== 0) {
+            showMessage(sendMessage, 'Only image files can be sent here', true);
+            return;
+        }
+        if (file.size > MAX_IMAGE_BYTES) {
+            showMessage(sendMessage, 'Image is too large (max 10 MB)', true);
+            return;
+        }
+        sendButton.disabled = true;
+        sendImageButton.disabled = true;
+        try {
+            var url = '/api/clips/image?token=' + encodeURIComponent(token);
+            var response = await fetch(url, {
+                method: 'POST',
+                headers: { 'Content-Type': mime },
+                body: file
+            });
+            var data = null;
+            try {
+                data = await response.json();
+            } catch (e) {
+                data = null;
+            }
+            if (!response.ok) {
+                throw new Error((data && data.error) ||
+                    ('Image upload failed (' + response.status + ')'));
+            }
+            showMessage(sendMessage, 'Image sent to phone', false);
+            await loadClips(true, true);
+        } catch (e) {
+            showMessage(sendMessage, e.message, true);
+        } finally {
+            sendButton.disabled = false;
+            sendImageButton.disabled = false;
+        }
+    }
+
     function buildMessage(clip) {
         var fromPhone = clip.source === 'phone';
+        var isImage = clip.type === 'image';
         var row = document.createElement('div');
         row.className = 'msg-row ' + (fromPhone ? 'phone' : 'computer');
 
         var bubble = document.createElement('div');
         bubble.className = 'bubble ' + (fromPhone ? 'phone' : 'computer');
 
-        var content = document.createElement('div');
-        content.className = 'bubble-content';
-        content.textContent = clip.content;
-        bubble.appendChild(content);
+        var imageEl = null;
+        var imageUrl = null;
+        if (isImage) {
+            imageUrl = mediaUrl(clip);
+            imageEl = document.createElement('img');
+            imageEl.className = 'bubble-image';
+            imageEl.src = imageUrl;
+            imageEl.alt = 'Shared image';
+            imageEl.loading = 'lazy';
+            imageEl.addEventListener('click', function () {
+                window.open(imageUrl, '_blank', 'noopener');
+            });
+            imageEl.addEventListener('load', function () {
+                if (stickToBottom) {
+                    scrollChatToBottom();
+                }
+            });
+            bubble.appendChild(imageEl);
+        } else {
+            var content = document.createElement('div');
+            content.className = 'bubble-content';
+            content.textContent = clip.content;
+            bubble.appendChild(content);
+        }
 
         var footer = document.createElement('div');
         footer.className = 'msg-footer';
@@ -409,16 +576,37 @@
         copyButton.className = 'bubble-btn';
         copyButton.textContent = 'Copy';
         copyButton.addEventListener('click', async function () {
-            var ok = await copyText(clip.content);
+            var ok;
+            if (isImage) {
+                ok = await copyImage(imageEl, imageUrl);
+                if (ok) {
+                    showMessage(chatMessage, 'Image copied to computer clipboard', false);
+                } else {
+                    showMessage(chatMessage, 'Copy image failed — use Save instead', true);
+                }
+            } else {
+                ok = await copyText(clip.content);
+                if (ok) {
+                    showMessage(chatMessage, 'Copied to computer clipboard', false);
+                } else {
+                    showMessage(chatMessage, 'Copy failed — select the text and press Ctrl+C', true);
+                }
+            }
             if (ok) {
                 copyButton.textContent = 'Copied ✓';
-                showMessage(chatMessage, 'Copied to computer clipboard', false);
                 setTimeout(function () { copyButton.textContent = 'Copy'; }, 1500);
-            } else {
-                showMessage(chatMessage, 'Copy failed — select the text and press Ctrl+C', true);
             }
         });
         footer.appendChild(copyButton);
+
+        if (isImage) {
+            var saveLink = document.createElement('a');
+            saveLink.className = 'bubble-btn';
+            saveLink.href = imageUrl;
+            saveLink.download = 'paste-image-' + clip.id + '.' + imageExt(clip);
+            saveLink.textContent = 'Save';
+            footer.appendChild(saveLink);
+        }
 
         var deleteButton = document.createElement('button');
         deleteButton.type = 'button';
@@ -468,14 +656,15 @@
             var data = await api('/api/clips');
             var list = Array.isArray(data) ? data : [];
             var signature = list.map(function (clip) {
-                return clip.id + ':' + clip.content.length;
+                return clip.id + ':' + clip.type + ':' +
+                    (clip.type === 'image' ? clip.imageUrl : clip.content.length);
             }).join(',');
             if (forceRender || signature !== lastSignature) {
-                var shouldScroll = forceScroll || lastSignature === null || isNearBottom();
+                stickToBottom = forceScroll || lastSignature === null || isNearBottom();
                 clips = list;
                 lastSignature = signature;
                 renderClips();
-                if (shouldScroll) {
+                if (stickToBottom) {
                     scrollChatToBottom();
                 }
             }
@@ -521,6 +710,58 @@
         sendText.value = '';
         showMessage(sendMessage, '', false);
         sendText.focus();
+    });
+
+    sendImageButton.addEventListener('click', function () {
+        sendImageInput.click();
+    });
+
+    sendImageInput.addEventListener('change', function () {
+        var file = sendImageInput.files && sendImageInput.files[0];
+        sendImageInput.value = '';
+        if (file) {
+            uploadImage(file);
+        }
+    });
+
+    // Pasting an image anywhere on the page sends it to the phone.
+    document.addEventListener('paste', function (ev) {
+        var items = ev.clipboardData && ev.clipboardData.items;
+        if (!items) return;
+        for (var i = 0; i < items.length; i++) {
+            if (items[i].kind === 'file' && items[i].type.indexOf('image/') === 0) {
+                var file = items[i].getAsFile();
+                if (file) {
+                    ev.preventDefault();
+                    uploadImage(file);
+                    return;
+                }
+            }
+        }
+    });
+
+    document.addEventListener('dragover', function (ev) {
+        if (ev.dataTransfer &&
+            Array.prototype.indexOf.call(ev.dataTransfer.types || [], 'Files') >= 0) {
+            ev.preventDefault();
+        }
+    });
+
+    document.addEventListener('drop', function (ev) {
+        var files = ev.dataTransfer && ev.dataTransfer.files;
+        if (!files || !files.length) return;
+        for (var i = 0; i < files.length; i++) {
+            var mime = guessMime(files[i]);
+            if (mime.indexOf('image/') === 0) {
+                ev.preventDefault();
+                uploadImage(files[i]);
+                return;
+            }
+        }
+    });
+
+    chatScroll.addEventListener('scroll', function () {
+        stickToBottom = isNearBottom();
     });
 
     clearAllButton.addEventListener('click', async function () {

@@ -5,12 +5,20 @@ data class Clip(
     val content: String,
     val source: String,
     val createdAt: Long = 0L,
+    val type: String = TYPE_TEXT,
+    val fileName: String? = null,
+    val mimeType: String? = null,
+    val width: Int = 0,
+    val height: Int = 0,
 ) {
     val isFromPhone: Boolean get() = source == SOURCE_PHONE
+    val isImage: Boolean get() = type == TYPE_IMAGE
 
     companion object {
         const val SOURCE_PHONE = "phone"
         const val SOURCE_COMPUTER = "computer"
+        const val TYPE_TEXT = "text"
+        const val TYPE_IMAGE = "image"
     }
 }
 

@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -16,12 +17,17 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
+import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -58,6 +64,13 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    private val pickImageLauncher =
+        registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            if (uri != null) {
+                sendImageUri(uri)
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         ThemeManager.applyTheme(this)
         super.onCreate(savedInstanceState)
@@ -78,6 +91,7 @@ class MainActivity : BaseActivity() {
         sendStatusTextView = findViewById(R.id.sendStatusTextView)
 
         val webAdminButton = findViewById<Button>(R.id.webAdminButton)
+        val pickImageButton = findViewById<Button>(R.id.pickImageButton)
         val fontButton = findViewById<TextView>(R.id.fontButton)
         val themeButton = findViewById<TextView>(R.id.themeButton)
         val helpButton = findViewById<TextView>(R.id.helpButton)
@@ -90,6 +104,11 @@ class MainActivity : BaseActivity() {
         helpButton.setOnClickListener { showHelpDialog() }
         sendClipboardButton.setOnClickListener { sendPhoneClipboard() }
         sendMessageButton.setOnClickListener { sendTypedMessage() }
+        pickImageButton.setOnClickListener {
+            pickImageLauncher.launch(
+                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+            )
+        }
 
         refreshClips()
     }
@@ -135,11 +154,14 @@ class MainActivity : BaseActivity() {
         }
 
         val maxTextWidth = (resources.displayMetrics.widthPixels * 0.62f).toInt()
+        val maxImageWidth = (resources.displayMetrics.widthPixels * 0.68f).toInt()
+        val maxImageHeight = (resources.displayMetrics.heightPixels * 0.45f).toInt()
         val inflater = LayoutInflater.from(this)
         clips.forEach { clip ->
             val itemView = inflater.inflate(R.layout.item_message, messageList, false)
             val row = itemView.findViewById<LinearLayout>(R.id.messageRow)
             val bubble = itemView.findViewById<LinearLayout>(R.id.messageBubble)
+            val imageView = itemView.findViewById<ImageView>(R.id.messageImageView)
             val contentView = itemView.findViewById<TextView>(R.id.messageContentTextView)
             val timeView = itemView.findViewById<TextView>(R.id.messageTimeTextView)
             val copyView = itemView.findViewById<TextView>(R.id.messageCopyButton)
@@ -155,9 +177,28 @@ class MainActivity : BaseActivity() {
                 resolveThemeColor(R.attr.colorOnBubbleComputer)
             }
 
-            contentView.text = clip.content
-            contentView.setTextColor(contentColor)
-            contentView.maxWidth = maxTextWidth
+            if (clip.isImage) {
+                val bitmap = clip.fileName?.let { ClipMedia.decodeBitmap(this, it) }
+                if (bitmap != null) {
+                    contentView.visibility = View.GONE
+                    imageView.visibility = View.VISIBLE
+                    imageView.maxWidth = maxImageWidth
+                    imageView.maxHeight = maxImageHeight
+                    imageView.setImageBitmap(bitmap)
+                } else {
+                    imageView.visibility = View.GONE
+                    contentView.visibility = View.VISIBLE
+                    contentView.text = getString(R.string.image_unavailable)
+                    contentView.setTextColor(contentColor)
+                    contentView.maxWidth = maxTextWidth
+                }
+            } else {
+                imageView.visibility = View.GONE
+                contentView.visibility = View.VISIBLE
+                contentView.text = clip.content
+                contentView.setTextColor(contentColor)
+                contentView.maxWidth = maxTextWidth
+            }
 
             timeView.text = formatMessageTime(clip.createdAt)
             timeView.setTextColor(contentColor)
@@ -167,7 +208,13 @@ class MainActivity : BaseActivity() {
                 copyView.visibility = View.GONE
             } else {
                 copyView.visibility = View.VISIBLE
-                copyView.setOnClickListener { copyToPhoneClipboard(clip.content) }
+                copyView.setOnClickListener {
+                    if (clip.isImage) {
+                        copyImageToPhoneClipboard(clip)
+                    } else {
+                        copyToPhoneClipboard(clip.content)
+                    }
+                }
             }
             messageList.addView(itemView)
         }
@@ -212,14 +259,52 @@ class MainActivity : BaseActivity() {
         refreshClips()
     }
 
+    private fun copyImageToPhoneClipboard(clip: Clip) {
+        val fileName = clip.fileName
+        if (fileName.isNullOrEmpty()) {
+            Toast.makeText(this, R.string.image_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val file = ClipMedia.fileFor(this, fileName)
+        if (!file.exists()) {
+            Toast.makeText(this, R.string.image_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val clipboard = getSystemService(ClipboardManager::class.java)
+        if (clipboard == null) {
+            Toast.makeText(this, R.string.clipboard_unavailable, Toast.LENGTH_SHORT).show()
+            return
+        }
+        try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            clipboard.setPrimaryClip(
+                ClipData.newUri(contentResolver, getString(R.string.app_name), uri)
+            )
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                Toast.makeText(this, R.string.copied_image_to_phone, Toast.LENGTH_SHORT).show()
+            }
+        } catch (e: Exception) {
+            Toast.makeText(this, R.string.image_copy_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun sendPhoneClipboard() {
         val clipboard = getSystemService(ClipboardManager::class.java)
         val primaryClip = clipboard?.primaryClip
-        val raw = if (primaryClip != null && primaryClip.itemCount > 0) {
-            primaryClip.getItemAt(0).coerceToText(this)?.toString()
-        } else {
-            null
+        if (primaryClip == null || primaryClip.itemCount == 0) {
+            showSendStatus(getString(R.string.clipboard_empty), true)
+            return
         }
+        for (index in 0 until primaryClip.itemCount) {
+            val imageUri = clipboardImageUri(primaryClip, primaryClip.getItemAt(index))
+            if (imageUri != null) {
+                sendImageUri(imageUri)
+                return
+            }
+        }
+
+        val item = primaryClip.getItemAt(0)
+        val raw = item.coerceToText(this)?.toString()
         if (raw.isNullOrBlank()) {
             showSendStatus(getString(R.string.clipboard_empty), true)
             return
@@ -241,6 +326,108 @@ class MainActivity : BaseActivity() {
         dbHelper.insertClip(content, Clip.SOURCE_PHONE)
         showSendStatus(getString(R.string.sent_to_computer), false)
         refreshClips()
+    }
+
+    /**
+     * Finds an image URI on the clipboard. Besides the clip's MIME types, the URI's own
+     * MIME type and image file signature are checked, and Intent-based clip items are
+     * supported, because apps (especially manufacturer clipboards) do not all describe
+     * image clips the same way.
+     */
+    private fun clipboardImageUri(primaryClip: ClipData, item: ClipData.Item): Uri? {
+        val candidate = clipboardItemUri(item) ?: return null
+        val description = primaryClip.description
+        if (description != null) {
+            for (index in 0 until description.mimeTypeCount) {
+                val mime = description.getMimeType(index)
+                if (mime != null && mime.startsWith("image/")) {
+                    return candidate
+                }
+            }
+        }
+        return if (isImageUri(candidate)) candidate else null
+    }
+
+    private fun clipboardItemUri(item: ClipData.Item): Uri? {
+        item.uri?.let { return it }
+        val intent = item.intent ?: return null
+        return try {
+            (intent.extras?.get(Intent.EXTRA_STREAM) as? Uri) ?: intent.data
+        } catch (e: Exception) {
+            intent.data
+        }
+    }
+
+    private fun isImageUri(uri: Uri): Boolean {
+        val resolvedType = try {
+            contentResolver.getType(uri)
+        } catch (e: Exception) {
+            null
+        }
+        if (resolvedType?.startsWith("image/") == true) {
+            return true
+        }
+        return try {
+            contentResolver.openInputStream(uri)?.use { input ->
+                val header = ByteArray(16)
+                val read = input.read(header)
+                read > 0 && ClipMedia.looksLikeImage(header.copyOf(read))
+            } ?: false
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun sendImageUri(uri: Uri) {
+        val (bytes, error) = readClipboardImageBytes(uri)
+        if (bytes == null) {
+            showSendStatus(error ?: getString(R.string.image_read_failed), true)
+            return
+        }
+        val saved = try {
+            ClipMedia.saveImage(this, bytes)
+        } catch (e: Exception) {
+            showSendStatus(e.message ?: getString(R.string.image_read_failed), true)
+            return
+        }
+        dbHelper.insertClip(
+            content = "",
+            source = Clip.SOURCE_PHONE,
+            type = Clip.TYPE_IMAGE,
+            fileName = saved.fileName,
+            mimeType = saved.mimeType,
+            width = saved.width,
+            height = saved.height,
+        )
+        showSendStatus(getString(R.string.sent_image_to_computer), false)
+        refreshClips()
+    }
+
+    private fun readClipboardImageBytes(uri: Uri): Pair<ByteArray?, String?> {
+        return try {
+            val input = contentResolver.openInputStream(uri)
+                ?: return Pair(null, getString(R.string.image_read_failed))
+            input.use { stream ->
+                val output = ByteArrayOutputStream()
+                val buffer = ByteArray(16 * 1024)
+                var total = 0
+                while (true) {
+                    val read = stream.read(buffer)
+                    if (read < 0) {
+                        break
+                    }
+                    total += read
+                    if (total > ClipMedia.MAX_IMAGE_BYTES) {
+                        return Pair(null, getString(R.string.image_too_large))
+                    }
+                    output.write(buffer, 0, read)
+                }
+                Pair(output.toByteArray(), null)
+            }
+        } catch (e: Exception) {
+            val reason = e.localizedMessage ?: e.javaClass.simpleName
+            Pair(null, getString(R.string.image_read_failed_with_reason, reason))
+        }
     }
 
     private fun showSendStatus(message: String, isError: Boolean) {
