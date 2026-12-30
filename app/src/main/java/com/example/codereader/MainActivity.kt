@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.media.MediaPlayer
 import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
@@ -27,7 +28,6 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.MediaController
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -66,7 +66,7 @@ class MainActivity : BaseActivity() {
     private lateinit var sendStatusTextView: TextView
     private var activeVideoView: VideoView? = null
     private var activeVideoContainer: FrameLayout? = null
-    private var activeMediaController: MediaController? = null
+    private var pendingVideoReveal: Runnable? = null
 
     private val timeFormatToday = SimpleDateFormat("HH:mm", Locale.getDefault())
     private val timeFormatWithDate = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
@@ -136,10 +136,6 @@ class MainActivity : BaseActivity() {
         settingsButton.setOnClickListener { showSettingsDialog() }
         sendMessageButton.setOnClickListener { sendTypedMessage() }
         plusButton.setOnClickListener { showAddMediaMenu(plusButton) }
-        messageScrollView.setOnScrollChangeListener { _, _, _, _, _ ->
-            // Hide the floating playback controls while the conversation scrolls.
-            activeMediaController?.hide()
-        }
 
         refreshClips()
     }
@@ -166,7 +162,6 @@ class MainActivity : BaseActivity() {
 
     override fun onPause() {
         super.onPause()
-        activeMediaController?.hide()
         activeVideoView?.let { video ->
             if (video.isPlaying) {
                 video.pause()
@@ -392,15 +387,7 @@ class MainActivity : BaseActivity() {
     private fun toggleInlineVideo(clip: Clip, container: FrameLayout, videoView: VideoView) {
         val active = activeVideoView
         if (active === videoView && videoView.visibility == View.VISIBLE) {
-            if (videoView.isPlaying) {
-                videoView.pause()
-            } else {
-                val duration = videoView.duration
-                if (duration > 0 && videoView.currentPosition >= duration - 250) {
-                    videoView.seekTo(0)
-                }
-                videoView.start()
-            }
+            toggleVideoPlayback(videoView)
             return
         }
         stopInlineVideo()
@@ -417,13 +404,23 @@ class MainActivity : BaseActivity() {
         }
 
         sizeVideoPreview(container, clip)
-        setVideoPreviewVisible(container, false)
-        val controller = MediaController(this)
-        controller.setAnchorView(videoView)
-        videoView.setMediaController(controller)
+        // Keep the thumbnail on top of the video until the first frame is rendered,
+        // so there is no black flash while the player prepares.
+        setVideoPreviewStarting(container)
+        // No MediaController for inline playback: tapping the video toggles pause/resume
+        // instead of showing a playback bar. Use the Full screen action for controls.
+        videoView.setMediaController(null)
+        videoView.setOnClickListener { toggleVideoPlayback(videoView) }
         videoView.setOnPreparedListener { player ->
             player.isLooping = false
             videoView.start()
+            scheduleVideoReveal(container, videoView)
+        }
+        videoView.setOnInfoListener { _, what, _ ->
+            if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                revealInlineVideo(container, videoView)
+            }
+            false
         }
         videoView.setOnErrorListener { _, _, _ ->
             Toast.makeText(this, R.string.video_play_failed, Toast.LENGTH_SHORT).show()
@@ -435,7 +432,50 @@ class MainActivity : BaseActivity() {
         videoView.requestFocus()
         activeVideoView = videoView
         activeVideoContainer = container
-        activeMediaController = controller
+    }
+
+    /**
+     * First-frame callbacks are not delivered on every device/codec; this fallback
+     * reveals the video shortly after playback starts if no info callback arrives.
+     */
+    private fun scheduleVideoReveal(container: FrameLayout, videoView: VideoView) {
+        pendingVideoReveal?.let { thumbnailHandler.removeCallbacks(it) }
+        val runnable = Runnable {
+            if (activeVideoView === videoView) {
+                setVideoPreviewVisible(container, false)
+            }
+            pendingVideoReveal = null
+        }
+        pendingVideoReveal = runnable
+        thumbnailHandler.postDelayed(runnable, VIDEO_REVEAL_FALLBACK_MS)
+    }
+
+    private fun revealInlineVideo(container: FrameLayout, videoView: VideoView) {
+        pendingVideoReveal?.let { thumbnailHandler.removeCallbacks(it) }
+        pendingVideoReveal = null
+        if (activeVideoView === videoView) {
+            setVideoPreviewVisible(container, false)
+        }
+    }
+
+    private fun toggleVideoPlayback(videoView: VideoView) {
+        if (videoView.isPlaying) {
+            videoView.pause()
+        } else {
+            val duration = videoView.duration
+            if (duration > 0 && videoView.currentPosition >= duration - 250) {
+                videoView.seekTo(0)
+            }
+            videoView.start()
+        }
+    }
+
+    private fun setVideoPreviewStarting(container: FrameLayout) {
+        // Keep the thumbnail visible; only remove the play badge and duration pill so
+        // the tap has immediate feedback.
+        container.findViewById<View>(R.id.messageVideoThumbnail)?.visibility = View.VISIBLE
+        container.findViewById<View>(R.id.messageVideoIcon)?.visibility = View.GONE
+        container.findViewById<View>(R.id.messageVideoMeta)?.visibility = View.GONE
     }
 
     private fun setVideoPreviewVisible(container: FrameLayout, visible: Boolean) {
@@ -483,8 +523,8 @@ class MainActivity : BaseActivity() {
     }
 
     private fun stopInlineVideo() {
-        activeMediaController?.hide()
-        activeMediaController = null
+        pendingVideoReveal?.let { thumbnailHandler.removeCallbacks(it) }
+        pendingVideoReveal = null
         activeVideoView?.let { video ->
             runCatching { video.stopPlayback() }
             video.visibility = View.GONE
@@ -1009,5 +1049,6 @@ class MainActivity : BaseActivity() {
         private const val SAVE_ALBUM = "PasteTool"
         private const val MENU_PICK_IMAGE = 1
         private const val MENU_PICK_VIDEO = 2
+        private const val VIDEO_REVEAL_FALLBACK_MS = 300L
     }
 }

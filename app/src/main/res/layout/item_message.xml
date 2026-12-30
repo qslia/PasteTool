@@ -42,11 +42,17 @@
             android:focusable="true"
             android:visibility="gone">
 
+            <VideoView
+                android:id="@+id/messageVideoView"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
+
             <ImageView
                 android:id="@+id/messageVideoThumbnail"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:background="#33000000"
+                android:background="#FF000000"
                 android:contentDescription="@string/video_message"
                 android:scaleType="centerCrop" />
 
@@ -74,12 +80,6 @@
                 android:paddingBottom="2dp"
                 android:textColor="#FFFFFFFF"
                 android:textSize="11sp" />
-
-            <VideoView
-                android:id="@+id/messageVideoView"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:visibility="gone" />
         </FrameLayout>
 
         <TextView
