@@ -1,0 +1,3 @@
+<resources>
+    <!-- Theme selection is handled explicitly by ThemeManager, not by system night mode. -->
+</resources>

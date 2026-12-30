@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paste Tool · Web Admin</title>
+<link rel="icon" href="data:,">
+<style>
+    :root {
+        --primary: #6200ee;
+        --primary-dark: #4a00b0;
+        --danger: #d32f2f;
+        --success: #2e7d32;
+        --border: #e0e0e0;
+        --bg: #f5f5f7;
+        --card: #ffffff;
+        --text: #222222;
+        --muted: #666666;
+        --chat-bg: #f7f7fb;
+    }
+    * { box-sizing: border-box; }
+    body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+            "Microsoft YaHei", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+    }
+    .page {
+        max-width: 900px;
+        margin: 0 auto;
+        padding: 24px 16px 48px;
+    }
+    header h1 {
+        margin: 0 0 6px;
+        font-size: 24px;
+    }
+    .subtitle {
+        margin: 0;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.5;
+    }
+    .card {
+        margin-top: 20px;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+        overflow: hidden;
+    }
+    .chat-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        padding: 14px 18px;
+        border-bottom: 1px solid var(--border);
+    }
+    .chat-header h2 {
+        margin: 0;
+        font-size: 17px;
+    }
+    .count {
+        margin-left: 8px;
+        color: var(--muted);
+        font-size: 14px;
+        font-weight: normal;
+    }
+    .message {
+        min-height: 20px;
+        margin: 6px 0 8px;
+        font-size: 14px;
+    }
+    .chat-message {
+        min-height: 0;
+        margin: 0;
+        padding: 8px 18px 0;
+    }
+    .message.error { color: var(--danger); }
+    .message.success { color: var(--success); }
+    .chat-scroll {
+        height: min(58vh, 560px);
+        min-height: 320px;
+        overflow-y: auto;
+        padding: 16px;
+        background: var(--chat-bg);
+    }
+    .chat-empty {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.7;
+        padding: 24px;
+    }
+    .chat-empty[hidden] { display: none; }
+    .msg-row {
+        display: flex;
+        margin-bottom: 10px;
+    }
+    .msg-row.phone { justify-content: flex-start; }
+    .msg-row.computer { justify-content: flex-end; }
+    .bubble {
+        max-width: 78%;
+        padding: 8px 12px 6px;
+        border-radius: 14px;
+        box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);
+    }
+    .bubble.phone {
+        background: #ffffff;
+        border: 1px solid var(--border);
+        border-bottom-left-radius: 4px;
+        color: var(--text);
+    }
+    .bubble.computer {
+        background: var(--primary);
+        border: 1px solid var(--primary);
+        border-bottom-right-radius: 4px;
+        color: #ffffff;
+    }
+    .bubble-content {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        font-size: 14px;
+        line-height: 1.5;
+    }
+    .msg-footer {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 6px;
+    }
+    .msg-time {
+        margin-right: auto;
+        font-size: 11px;
+        opacity: 0.72;
+    }
+    button {
+        height: 40px;
+        padding: 0 16px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        background: #ffffff;
+        color: var(--text);
+        font-size: 14px;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+    button:hover { background: #f5f5f5; }
+    button:disabled { opacity: 0.55; cursor: default; }
+    button.primary {
+        border-color: var(--primary);
+        background: var(--primary);
+        color: #ffffff;
+    }
+    button.primary:hover { background: var(--primary-dark); }
+    button.danger {
+        border-color: #f0c4c4;
+        color: var(--danger);
+    }
+    button.danger:hover { background: #fdecec; }
+    button.small {
+        height: 34px;
+        padding: 0 12px;
+        font-size: 13px;
+    }
+    .bubble-btn {
+        height: 24px;
+        padding: 0 9px;
+        border-radius: 999px;
+        background: transparent;
+        font-size: 11px;
+        line-height: 1;
+    }
+    .bubble.phone .bubble-btn {
+        border: 1px solid var(--border);
+        color: var(--text);
+    }
+    .bubble.phone .bubble-btn:hover { background: #f0f0f0; }
+    .bubble.computer .bubble-btn {
+        border: 1px solid rgba(255, 255, 255, 0.5);
+        background: transparent;
+        color: #ffffff;
+    }
+    .bubble.computer .bubble-btn:hover { background: rgba(255, 255, 255, 0.14); }
+    .composer {
+        padding: 12px 16px 16px;
+        border-top: 1px solid var(--border);
+        background: #ffffff;
+    }
+    .composer .message { margin: 0 0 8px; min-height: 0; }
+    textarea {
+        width: 100%;
+        min-width: 0;
+        padding: 10px 12px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-family: inherit;
+        font-size: 15px;
+        line-height: 1.5;
+        color: var(--text);
+        background: #ffffff;
+        resize: vertical;
+        overflow-y: auto;
+    }
+    textarea.composer-input {
+        min-height: 76px;
+        max-height: 200px;
+    }
+    textarea:focus {
+        outline: 2px solid rgba(98, 0, 238, 0.25);
+        border-color: var(--primary);
+    }
+    .composer-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 10px;
+    }
+    .hint-inline {
+        color: var(--muted);
+        font-size: 13px;
+    }
+    .form-actions {
+        display: flex;
+        gap: 8px;
+        margin-left: auto;
+    }
+    @media (max-width: 640px) {
+        .bubble { max-width: 88%; }
+    }
+</style>
+</head>
+<body>
+<div class="page">
+    <header>
+        <h1>Paste Tool · Web Admin</h1>
+        <p class="subtitle">A chat-style clipboard bridge. Messages sent from the phone appear here automatically — click Copy on any message to put it on the computer clipboard, or send text from this computer to the phone.</p>
+    </header>
+
+    <section class="card">
+        <div class="chat-header">
+            <h2>Conversation <span id="chatCount" class="count"></span></h2>
+            <button id="clearAllButton" type="button" class="small danger">Clear all</button>
+        </div>
+        <div id="chatMessage" class="message chat-message" role="status" aria-live="polite"></div>
+        <div id="chatScroll" class="chat-scroll">
+            <div id="chatEmpty" class="chat-empty">
+                No messages yet.<br>
+                Send text with the composer below, or copy text on the phone and tap Send phone clipboard in the app.
+            </div>
+            <div id="chatList"></div>
+        </div>
+        <form id="sendForm" class="composer" autocomplete="off">
+            <div id="sendMessage" class="message" role="status" aria-live="polite"></div>
+            <textarea id="sendText" class="composer-input" spellcheck="false"
+                placeholder="Type or paste a message to send to the phone (Ctrl+V)..."></textarea>
+            <div class="composer-footer">
+                <span class="hint-inline">Ctrl+Enter sends. Line breaks and indentation are kept exactly as pasted.</span>
+                <div class="form-actions">
+                    <button id="clearSendButton" type="button">Clear</button>
+                    <button id="sendButton" type="submit" class="primary">Send to phone</button>
+                </div>
+            </div>
+        </form>
+    </section>
+</div>
+
+<script>
+(function () {
+    'use strict';
+
+    var token = new URLSearchParams(window.location.search).get('token') || '';
+    var clips = [];
+    var lastSignature = null;
+    var messageTimers = new WeakMap();
+    var pollInFlight = false;
+
+    var chatCount = document.getElementById('chatCount');
+    var chatMessage = document.getElementById('chatMessage');
+    var chatScroll = document.getElementById('chatScroll');
+    var chatEmpty = document.getElementById('chatEmpty');
+    var chatList = document.getElementById('chatList');
+    var clearAllButton = document.getElementById('clearAllButton');
+
+    var sendForm = document.getElementById('sendForm');
+    var sendMessage = document.getElementById('sendMessage');
+    var sendText = document.getElementById('sendText');
+    var sendButton = document.getElementById('sendButton');
+    var clearSendButton = document.getElementById('clearSendButton');
+
+    function pad2(value) {
+        return String(value).padStart(2, '0');
+    }
+
+    function formatTime(epochMillis) {
+        var d = new Date(Number(epochMillis) || Date.now());
+        var now = new Date();
+        var sameDay = d.getFullYear() === now.getFullYear() &&
+            d.getMonth() === now.getMonth() &&
+            d.getDate() === now.getDate();
+        var time = pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+        if (sameDay) {
+            return time;
+        }
+        return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + time;
+    }
+
+    function showMessage(element, text, isError) {
+        var timer = messageTimers.get(element);
+        if (timer) clearTimeout(timer);
+        element.textContent = text || '';
+        element.className = 'message' + (element === chatMessage ? ' chat-message' : '') +
+            (text ? ' ' + (isError ? 'error' : 'success') : '');
+        if (text) {
+            messageTimers.set(element, setTimeout(function () {
+                element.textContent = '';
+                element.className = 'message' + (element === chatMessage ? ' chat-message' : '');
+            }, 4500));
+        }
+    }
+
+    async function api(path, method, body) {
+        if (!token) {
+            throw new Error('The address is missing its token');
+        }
+        var separator = path.indexOf('?') >= 0 ? '&' : '?';
+        var url = path + separator + 'token=' + encodeURIComponent(token);
+        var options = { method: method || 'GET' };
+        if (body !== undefined) {
+            options.headers = { 'Content-Type': 'application/json' };
+            options.body = JSON.stringify(body);
+        }
+        var response = await fetch(url, options);
+        var data = null;
+        try {
+            data = await response.json();
+        } catch (e) {
+            data = null;
+        }
+        if (!response.ok) {
+            throw new Error((data && data.error) || ('Request failed (' + response.status + ')'));
+        }
+        return data;
+    }
+
+    // navigator.clipboard needs a secure context; over the local http:// address we
+    // fall back to a temporary textarea + execCommand('copy').
+    async function copyText(text) {
+        if (navigator.clipboard && window.isSecureContext) {
+            try {
+                await navigator.clipboard.writeText(text);
+                return true;
+            } catch (e) {
+                // fall through to the legacy method
+            }
+        }
+        try {
+            var textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.setAttribute('readonly', '');
+            textarea.style.position = 'fixed';
+            textarea.style.top = '0';
+            textarea.style.left = '-9999px';
+            document.body.appendChild(textarea);
+            textarea.focus();
+            textarea.select();
+            textarea.setSelectionRange(0, textarea.value.length);
+            var ok = document.execCommand('copy');
+            document.body.removeChild(textarea);
+            return ok;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    function buildMessage(clip) {
+        var fromPhone = clip.source === 'phone';
+        var row = document.createElement('div');
+        row.className = 'msg-row ' + (fromPhone ? 'phone' : 'computer');
+
+        var bubble = document.createElement('div');
+        bubble.className = 'bubble ' + (fromPhone ? 'phone' : 'computer');
+
+        var content = document.createElement('div');
+        content.className = 'bubble-content';
+        content.textContent = clip.content;
+        bubble.appendChild(content);
+
+        var footer = document.createElement('div');
+        footer.className = 'msg-footer';
+
+        var time = document.createElement('span');
+        time.className = 'msg-time';
+        time.textContent = formatTime(clip.createdAt) + ' · ' +
+            (fromPhone ? 'from phone' : 'from computer');
+        footer.appendChild(time);
+
+        var copyButton = document.createElement('button');
+        copyButton.type = 'button';
+        copyButton.className = 'bubble-btn';
+        copyButton.textContent = 'Copy';
+        copyButton.addEventListener('click', async function () {
+            var ok = await copyText(clip.content);
+            if (ok) {
+                copyButton.textContent = 'Copied ✓';
+                showMessage(chatMessage, 'Copied to computer clipboard', false);
+                setTimeout(function () { copyButton.textContent = 'Copy'; }, 1500);
+            } else {
+                showMessage(chatMessage, 'Copy failed — select the text and press Ctrl+C', true);
+            }
+        });
+        footer.appendChild(copyButton);
+
+        var deleteButton = document.createElement('button');
+        deleteButton.type = 'button';
+        deleteButton.className = 'bubble-btn';
+        deleteButton.textContent = 'Delete';
+        deleteButton.addEventListener('click', async function () {
+            deleteButton.disabled = true;
+            try {
+                await api('/api/clips/' + clip.id, 'DELETE');
+                await loadClips(true, false);
+            } catch (e) {
+                showMessage(chatMessage, e.message, true);
+                deleteButton.disabled = false;
+            }
+        });
+        footer.appendChild(deleteButton);
+
+        bubble.appendChild(footer);
+        row.appendChild(bubble);
+        return row;
+    }
+
+    function renderClips() {
+        var ordered = clips.slice().sort(function (a, b) { return a.id - b.id; });
+        chatCount.textContent = ordered.length ? '· ' + ordered.length : '';
+        chatList.replaceChildren();
+        ordered.forEach(function (clip) {
+            chatList.appendChild(buildMessage(clip));
+        });
+        chatEmpty.hidden = ordered.length > 0;
+    }
+
+    function isNearBottom() {
+        return chatScroll.scrollHeight - chatScroll.scrollTop - chatScroll.clientHeight < 90;
+    }
+
+    function scrollChatToBottom() {
+        chatScroll.scrollTop = chatScroll.scrollHeight;
+    }
+
+    async function loadClips(forceRender, forceScroll) {
+        if (pollInFlight) {
+            return;
+        }
+        pollInFlight = true;
+        try {
+            var data = await api('/api/clips');
+            var list = Array.isArray(data) ? data : [];
+            var signature = list.map(function (clip) {
+                return clip.id + ':' + clip.content.length;
+            }).join(',');
+            if (forceRender || signature !== lastSignature) {
+                var shouldScroll = forceScroll || lastSignature === null || isNearBottom();
+                clips = list;
+                lastSignature = signature;
+                renderClips();
+                if (shouldScroll) {
+                    scrollChatToBottom();
+                }
+            }
+        } catch (e) {
+            if (forceRender) {
+                showMessage(chatMessage, e.message, true);
+            }
+        } finally {
+            pollInFlight = false;
+        }
+    }
+
+    sendForm.addEventListener('submit', async function (ev) {
+        ev.preventDefault();
+        var content = sendText.value;
+        if (!content.trim()) {
+            showMessage(sendMessage, 'Text is required', true);
+            sendText.focus();
+            return;
+        }
+        sendButton.disabled = true;
+        try {
+            await api('/api/clips', 'POST', { content: content });
+            sendText.value = '';
+            showMessage(sendMessage, 'Sent to phone', false);
+            await loadClips(true, true);
+            sendText.focus();
+        } catch (e) {
+            showMessage(sendMessage, e.message, true);
+        } finally {
+            sendButton.disabled = false;
+        }
+    });
+
+    sendText.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey)) {
+            ev.preventDefault();
+            sendForm.requestSubmit();
+        }
+    });
+
+    clearSendButton.addEventListener('click', function () {
+        sendText.value = '';
+        showMessage(sendMessage, '', false);
+        sendText.focus();
+    });
+
+    clearAllButton.addEventListener('click', async function () {
+        if (!window.confirm('Clear the whole conversation on the phone?')) {
+            return;
+        }
+        try {
+            await api('/api/clips', 'DELETE');
+            showMessage(chatMessage, 'Cleared all messages', false);
+            await loadClips(true, false);
+        } catch (e) {
+            showMessage(chatMessage, e.message, true);
+        }
+    });
+
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) {
+            loadClips(false, false);
+        }
+    });
+
+    loadClips(true, true);
+    setInterval(function () {
+        if (!document.hidden) {
+            loadClips(false, false);
+        }
+    }, 1500);
+})();
+</script>
+</body>
+</html>

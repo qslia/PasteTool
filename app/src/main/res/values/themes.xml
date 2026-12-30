@@ -1,0 +1,102 @@
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Default theme: light, independent of the system dark mode setting. -->
+    <style name="Theme.CodeReader" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">@color/purple_500</item>
+        <item name="colorPrimaryVariant">@color/purple_700</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/teal_200</item>
+        <item name="colorSecondaryVariant">@color/teal_700</item>
+        <item name="colorOnSecondary">@color/black</item>
+        <item name="colorHeader">@color/purple_700</item>
+        <item name="colorOnHeader">@color/white</item>
+        <item name="colorInputBorder">#FFBDBDBD</item>
+        <item name="colorDelete">@color/delete_red</item>
+        <item name="colorCodeBackground">@color/light_code_bg</item>
+        <item name="colorBubblePhone">@color/bubble_phone_light</item>
+        <item name="colorOnBubblePhone">@color/bubble_phone_light_text</item>
+        <item name="colorBubbleComputer">@color/bubble_computer_light</item>
+        <item name="colorOnBubbleComputer">@color/bubble_computer_light_text</item>
+        <item name="android:statusBarColor">?attr/colorPrimaryVariant</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Theme.CodeReader.Dark" parent="Theme.MaterialComponents.NoActionBar">
+        <item name="colorPrimary">@color/purple_200</item>
+        <item name="colorPrimaryVariant">@color/purple_700</item>
+        <item name="colorOnPrimary">@color/black</item>
+        <item name="colorSecondary">@color/teal_200</item>
+        <item name="colorSecondaryVariant">@color/teal_200</item>
+        <item name="colorOnSecondary">@color/black</item>
+        <item name="colorSurface">@color/dark_surface</item>
+        <item name="colorOnSurface">@color/dark_on_surface</item>
+        <item name="android:colorBackground">@color/dark_background</item>
+        <item name="android:windowBackground">@color/dark_background</item>
+        <item name="android:textColorPrimary">@color/dark_on_surface</item>
+        <item name="android:textColorSecondary">@color/dark_text_secondary</item>
+        <item name="colorHeader">@color/dark_header</item>
+        <item name="colorOnHeader">@color/purple_200</item>
+        <item name="colorInputBorder">@color/dark_input_border</item>
+        <item name="colorDelete">@color/dark_delete</item>
+        <item name="colorCodeBackground">@color/dark_code_bg</item>
+        <item name="colorBubblePhone">@color/bubble_phone_dark</item>
+        <item name="colorOnBubblePhone">@color/bubble_phone_dark_text</item>
+        <item name="colorBubbleComputer">@color/bubble_computer_dark</item>
+        <item name="colorOnBubbleComputer">@color/bubble_computer_dark_text</item>
+        <item name="android:statusBarColor">@color/dark_header</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Theme.CodeReader.MoriSoft" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">@color/mori_soft_primary</item>
+        <item name="colorPrimaryVariant">@color/mori_soft_header</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/mori_soft_secondary</item>
+        <item name="colorSecondaryVariant">@color/mori_soft_primary</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorSurface">@color/mori_soft_surface</item>
+        <item name="colorOnSurface">@color/mori_soft_on_surface</item>
+        <item name="android:colorBackground">@color/mori_soft_bg</item>
+        <item name="android:windowBackground">@color/mori_soft_bg</item>
+        <item name="android:textColorPrimary">@color/mori_soft_on_surface</item>
+        <item name="android:textColorSecondary">@color/mori_soft_text_secondary</item>
+        <item name="android:textColorHint">@color/mori_soft_text_hint</item>
+        <item name="colorHeader">@color/mori_soft_header</item>
+        <item name="colorOnHeader">@color/white</item>
+        <item name="colorInputBorder">@color/mori_soft_input_border</item>
+        <item name="colorDelete">@color/mori_soft_delete</item>
+        <item name="colorCodeBackground">@color/mori_soft_code_bg</item>
+        <item name="colorBubblePhone">@color/bubble_phone_mori_soft</item>
+        <item name="colorOnBubblePhone">@color/bubble_phone_mori_soft_text</item>
+        <item name="colorBubbleComputer">@color/bubble_computer_mori_soft</item>
+        <item name="colorOnBubbleComputer">@color/bubble_computer_mori_soft_text</item>
+        <item name="android:statusBarColor">?attr/colorPrimaryVariant</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+
+    <style name="Theme.CodeReader.MoriForest" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">@color/mori_forest_primary</item>
+        <item name="colorPrimaryVariant">@color/mori_forest_header</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorSecondary">@color/mori_forest_secondary</item>
+        <item name="colorSecondaryVariant">@color/mori_forest_primary</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="colorSurface">@color/mori_forest_surface</item>
+        <item name="colorOnSurface">@color/mori_forest_on_surface</item>
+        <item name="android:colorBackground">@color/mori_forest_bg</item>
+        <item name="android:windowBackground">@color/mori_forest_bg</item>
+        <item name="android:textColorPrimary">@color/mori_forest_on_surface</item>
+        <item name="android:textColorSecondary">@color/mori_forest_text_secondary</item>
+        <item name="android:textColorHint">@color/mori_forest_text_hint</item>
+        <item name="colorHeader">@color/mori_forest_header</item>
+        <item name="colorOnHeader">@color/white</item>
+        <item name="colorInputBorder">@color/mori_forest_input_border</item>
+        <item name="colorDelete">@color/mori_forest_delete</item>
+        <item name="colorCodeBackground">@color/mori_forest_code_bg</item>
+        <item name="colorBubblePhone">@color/bubble_phone_mori_forest</item>
+        <item name="colorOnBubblePhone">@color/bubble_phone_mori_forest_text</item>
+        <item name="colorBubbleComputer">@color/bubble_computer_mori_forest</item>
+        <item name="colorOnBubbleComputer">@color/bubble_computer_mori_forest_text</item>
+        <item name="android:statusBarColor">?attr/colorPrimaryVariant</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>

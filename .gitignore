@@ -1,0 +1,17 @@
+# Android Studio / IntelliJ
+*.iml
+.gradle/
+.idea/
+/build
+/captures
+local.properties
+.externalNativeBuild/
+.cxx/
+.DS_Store
+
+# Build output
+app/build/
+build/
+
+# Kotlin
+.kotlin/

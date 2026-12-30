@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="colorHeader" format="color" />
+    <attr name="colorOnHeader" format="color" />
+    <attr name="colorInputBorder" format="color" />
+    <attr name="colorDelete" format="color" />
+    <attr name="colorCodeBackground" format="color" />
+    <attr name="colorBubblePhone" format="color" />
+    <attr name="colorOnBubblePhone" format="color" />
+    <attr name="colorBubbleComputer" format="color" />
+    <attr name="colorOnBubbleComputer" format="color" />
+</resources>
