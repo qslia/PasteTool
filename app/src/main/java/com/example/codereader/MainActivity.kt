@@ -212,6 +212,7 @@ class MainActivity : BaseActivity() {
                     imageView.maxWidth = maxImageWidth
                     imageView.maxHeight = maxImageHeight
                     imageView.setImageBitmap(bitmap)
+                    imageView.setOnClickListener { openImageViewer(clip) }
                 } else {
                     imageView.visibility = View.GONE
                     contentView.visibility = View.VISIBLE
@@ -290,6 +291,18 @@ class MainActivity : BaseActivity() {
         messageInput.setText("")
         hideSendStatus()
         refreshClips()
+    }
+
+    private fun openImageViewer(clip: Clip) {
+        val fileName = clip.fileName ?: return
+        val sender = getString(
+            if (clip.isFromPhone) R.string.sender_phone else R.string.sender_computer
+        )
+        startActivity(
+            Intent(this, ImageViewerActivity::class.java)
+                .putExtra(ImageViewerActivity.EXTRA_FILE_NAME, fileName)
+                .putExtra(ImageViewerActivity.EXTRA_SENDER, sender)
+        )
     }
 
     /**

@@ -35,6 +35,7 @@
     <string name="sender_phone">Phone</string>
     <string name="sender_computer">Computer</string>
     <string name="image_message">Shared image</string>
+    <string name="viewer_title_from">From %1$s</string>
     <string name="image_unavailable">Image is unavailable</string>
     <string name="copied_image_to_phone">Image copied to phone clipboard</string>
     <string name="image_copy_failed">Could not copy the image</string>

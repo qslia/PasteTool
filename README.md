@@ -11,6 +11,7 @@ A chat-style, two-way clipboard bridge for text and images between your phone an
   - Chat bubbles show the sender name (**Phone** or **Computer**): messages sent from this phone are on the right (accent color); messages sent from the computer are on the left. Text bubbles have a **Copy** action; received image bubbles have **Copy** (puts the image on the phone clipboard through a `FileProvider` URI) and **Save** (writes the image to the phone gallery under `Pictures/PasteTool`). On Android 10+ saving uses `MediaStore` with no permission; on Android 7–9 it asks for storage permission. Images are named `paste_YYYYMMDD_HHmmss.<ext>`.
   - **Composer at the bottom**: type a message and tap **Send**, tap **Send phone clipboard** to send whatever is currently on the phone clipboard (text or an image/screenshot), or tap **Pick image** to choose a photo/screenshot with the system picker. Duplicate guard when text equals the latest message.
   - **Images**: images are stored privately in the app, shown as scaled previews in the chat, and removed from storage when the message is deleted. Maximum image size is 10 MB. Clipboard image detection checks every clip item (URI, Intent stream, clip MIME types, the content resolver's MIME type and common image file signatures), so it also handles clipboards that report generic MIME types; if a phone's clipboard image cannot be read by third-party apps, **Pick image** is the fallback.
+  - **Full-screen image viewer**: tap any image bubble to open it full screen (dark background, sender shown in the top bar). Pinch to zoom, double-tap to toggle between fit and 2.5× zoom, drag to pan, Back or the arrow to close. The screen stays on while viewing.
   - Auto-scrolls to the newest message; timestamps shown as `HH:mm` today, `MM-dd HH:mm` for older messages; line breaks and indentation are preserved.
   - Keyboard-aware layout (composer stays above the soft keyboard).
 - **Web Admin over Wi-Fi** (computer browser):
@@ -30,7 +31,8 @@ A chat-style, two-way clipboard bridge for text and images between your phone an
 
 | Screen | Purpose |
 | --- | --- |
-| `MainActivity` | Paste Tool chat: text/image bubbles, Copy on received messages, composer, Send phone clipboard |
+| `MainActivity` | Paste Tool chat: text/image bubbles, Copy/Save on received messages, composer, Send phone clipboard, Pick image |
+| `ImageViewerActivity` | Full-screen image viewer with pinch/double-tap zoom and drag-to-pan |
 | `WebAdminActivity` | Start/stop the local web admin server and show/copy its URL |
 
 ## Project Structure
@@ -199,7 +201,7 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 2. Tap **Web Admin** → **Start service**. The screen shows a URL such as `http://192.168.1.20:8080/?token=...`.
 3. On a computer connected to the same Wi-Fi or hotspot, open that URL in a browser.
 4. **Computer → phone (text)**: type or paste text into the composer on the webpage and click **Send to phone**. The message appears on the right side of the webpage conversation; on the phone it appears as an incoming bubble on the left — tap **Copy** on it, then paste anywhere on the phone.
-5. **Computer → phone (image)**: paste an image (Ctrl+V) anywhere on the webpage, drag and drop it, or click **Send image**. On the phone it appears as an image bubble; tap **Copy** to put the image on the phone clipboard, or **Save** to save it to the gallery (`Pictures/PasteTool`).
+5. **Computer → phone (image)**: paste an image (Ctrl+V) anywhere on the webpage, drag and drop it, or click **Send image**. On the phone it appears as an image bubble; tap the image to view it full screen (pinch or double-tap to zoom, drag to pan), **Copy** to put the image on the phone clipboard, or **Save** to save it to the gallery (`Pictures/PasteTool`).
 6. **Phone → computer (text)**: copy text on the phone in any app, open Paste Tool, and tap **Send phone clipboard** (or type a message in the composer and tap **Send**). The webpage conversation updates automatically; click **Copy** on the message (or **Delete** / **Clear all**) and paste anywhere on the computer.
 7. **Phone → computer (image)**: copy an image or screenshot on the phone, open Paste Tool, and tap **Send phone clipboard** — or tap **Pick image** to choose a photo/screenshot. The image appears in the webpage conversation; click **Copy** or **Save** (or click the image to open it full size).
 8. Use **Delete** / **Clear all** on the webpage to remove old messages and their image files. Stop the service from **Web Admin** or the notification when done.

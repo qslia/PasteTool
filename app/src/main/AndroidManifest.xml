@@ -32,6 +32,11 @@
         </activity>
 
         <activity
+            android:name=".ImageViewerActivity"
+            android:exported="false"
+            android:label="@string/image_message" />
+
+        <activity
             android:name=".WebAdminActivity"
             android:exported="false"
             android:label="@string/web_admin" />
