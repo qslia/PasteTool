@@ -35,9 +35,23 @@
     <string name="message_input_hint">Type a message…</string>
     <string name="send">Send</string>
     <string name="plus_button">+</string>
-    <string name="more_options">Add image or video</string>
+    <string name="more_options">Add image, video or file</string>
     <string name="pick_image">Pick image</string>
     <string name="pick_video">Pick video</string>
+    <string name="pick_file">Pick file</string>
+    <string name="file_message">File</string>
+    <string name="file_unavailable">File is unavailable</string>
+    <string name="file_unknown_size">Unknown size</string>
+    <string name="sending_file">Sending file…</string>
+    <string name="file_read_failed">Could not read the file</string>
+    <string name="file_read_failed_with_reason">Could not read the file (%1$s)</string>
+    <string name="file_send_failed_with_reason">Could not send the file (%1$s)</string>
+    <string name="file_too_large">File is too large (max 100 MB)</string>
+    <string name="sent_file_to_computer">File sent to the computer</string>
+    <string name="copied_file_to_phone">File copied to phone clipboard</string>
+    <string name="file_copy_failed">Could not copy the file</string>
+    <string name="file_saved">File saved to Downloads/PasteTool</string>
+    <string name="file_save_failed">Could not save the file</string>
     <string name="video_message">Video</string>
     <string name="full_screen">Full screen</string>
     <string name="video_unavailable">Video is unavailable</string>
@@ -53,7 +67,7 @@
     <string name="video_copy_failed">Could not copy the video</string>
     <string name="video_saved">Video saved to Movies/PasteTool</string>
     <string name="video_save_failed">Could not save the video</string>
-    <string name="empty_chat">No messages yet.\n\nOn the computer, open the Web Admin page and send text, an image or a video — or tap + next to Send on the phone to send an image or video.</string>
+    <string name="empty_chat">No messages yet.\n\nOn the computer, open the Web Admin page and send text, an image, a video or a file — or tap + next to Send on the phone to send an image, video or file.</string>
     <string name="copy_to_phone">Copy</string>
     <string name="save_to_phone">Save</string>
     <string name="delete_message">Delete message</string>
@@ -62,7 +76,7 @@
     <string name="copied_to_phone">Copied to phone clipboard</string>
     <string name="image_saved">Image saved to Pictures/PasteTool</string>
     <string name="image_save_failed">Could not save the image</string>
-    <string name="storage_permission_denied">Storage permission is needed to save images</string>
+    <string name="storage_permission_denied">Storage permission is needed to save files</string>
     <string name="clipboard_unavailable">Clipboard is not available</string>
     <string name="message_required">Text is required</string>
     <string name="sender_phone">Phone</string>
@@ -78,7 +92,7 @@
     <string name="sent_image_to_computer">Image sent to the computer</string>
 
     <string name="home_intro_title">Welcome to Paste Tool</string>
-    <string name="home_intro_body">Share text and images between your computer and phone over Wi-Fi in a chat-style conversation.\n\n1. Tap the WiFi icon in the top right (right of the gear) to open Web Admin, then start the service.\n2. On a computer connected to the same Wi-Fi or hotspot, open the address shown (it includes an access token).\n3. Computer → phone: type or paste text in the composer on the webpage and click Send, or paste/drop an image/video (or use Send image / Send video). Messages, images and videos appear in the conversation on the phone; tap an image or video to open it, tap Copy on a received item, or Save on a received image/video to keep it on the phone.\n4. Phone → computer: type a message and tap Send, or tap + next to Send to pick an image or a video from the phone. The webpage updates automatically; use Copy or Save there.\n5. Tap the gear icon in the top right to open Settings (Theme, Font size, Language, Help &amp; instructions).\n6. Stop the service on the Web Admin screen or from the notification when you are done.\n\nCaution: All messages and media are stored only in the app storage space on the phone. If you uninstall or delete the app, all messages and media files will also be deleted — save anything you want to keep first.</string>
+    <string name="home_intro_body">Share text, images, videos and files between your computer and phone over Wi-Fi in a chat-style conversation.\n\n1. Tap the WiFi icon in the top right (right of the gear) to open Web Admin, then start the service.\n2. On a computer connected to the same Wi-Fi or hotspot, open the address shown (it includes an access token).\n3. Computer → phone: type or paste text in the composer on the webpage and click Send, or paste/drop an image/video/file (or use Send image / Send video / Send file). Messages, images, videos and files appear in the conversation on the phone; tap an image or video to open it, tap Copy on a received item, or Save on a received image/video/file to keep it on the phone.\n4. Phone → computer: type a message and tap Send, or tap + next to Send to pick an image, a video or a file from the phone. The webpage updates automatically; use Copy or Save there.\n5. Tap the gear icon in the top right to open Settings (Theme, Font size, Language, Help &amp; instructions).\n6. Stop the service on the Web Admin screen or from the notification when you are done.\n\nCaution: All messages and media files are stored only in the app storage space on the phone. If you uninstall or delete the app, all messages and media files will also be deleted — save anything you want to keep first.</string>
 
     <string name="web_admin">Web Admin</string>
     <string name="web_admin_running">Service running</string>

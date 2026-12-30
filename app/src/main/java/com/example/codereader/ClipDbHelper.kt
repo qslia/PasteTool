@@ -7,10 +7,10 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 
 /**
- * Stores messages (text clips and shared images/videos) sent from the phone or from the
- * computer webpage. Newest clips have the highest id and are returned first.
- * Media files live in the app's private media directory and are removed together with
- * their rows.
+ * Stores messages (text clips and shared images/videos/files) sent from the phone or
+ * from the computer webpage. Newest clips have the highest id and are returned first.
+ * Media and file data live in the app's private media directory and are removed
+ * together with their rows.
  */
 class ClipDbHelper(context: Context) :
     SQLiteOpenHelper(context.applicationContext, DB_NAME, null, DB_VERSION) {
@@ -44,6 +44,11 @@ class ClipDbHelper(context: Context) :
                 "ALTER TABLE $TABLE_CLIPS ADD COLUMN $COLUMN_SIZE_BYTES INTEGER NOT NULL DEFAULT 0"
             )
         }
+        if (oldVersion < 4) {
+            db.execSQL(
+                "ALTER TABLE $TABLE_CLIPS ADD COLUMN $COLUMN_DISPLAY_NAME TEXT"
+            )
+        }
     }
 
     private fun createClipsTable(db: SQLiteDatabase) {
@@ -60,7 +65,8 @@ class ClipDbHelper(context: Context) :
                 $COLUMN_WIDTH INTEGER NOT NULL DEFAULT 0,
                 $COLUMN_HEIGHT INTEGER NOT NULL DEFAULT 0,
                 $COLUMN_DURATION_MS INTEGER NOT NULL DEFAULT 0,
-                $COLUMN_SIZE_BYTES INTEGER NOT NULL DEFAULT 0
+                $COLUMN_SIZE_BYTES INTEGER NOT NULL DEFAULT 0,
+                $COLUMN_DISPLAY_NAME TEXT
             )
             """.trimIndent()
         )
@@ -80,7 +86,8 @@ class ClipDbHelper(context: Context) :
             """
             SELECT $COLUMN_ID, $COLUMN_CONTENT, $COLUMN_SOURCE, $COLUMN_CREATED_AT,
                    $COLUMN_TYPE, $COLUMN_FILE_NAME, $COLUMN_MIME_TYPE,
-                   $COLUMN_WIDTH, $COLUMN_HEIGHT, $COLUMN_DURATION_MS, $COLUMN_SIZE_BYTES
+                   $COLUMN_WIDTH, $COLUMN_HEIGHT, $COLUMN_DURATION_MS, $COLUMN_SIZE_BYTES,
+                   $COLUMN_DISPLAY_NAME
             FROM $TABLE_CLIPS
             ORDER BY $COLUMN_ID DESC
             LIMIT ?
@@ -112,6 +119,7 @@ class ClipDbHelper(context: Context) :
         val heightIndex = cursor.getColumnIndexOrThrow(COLUMN_HEIGHT)
         val durationIndex = cursor.getColumnIndexOrThrow(COLUMN_DURATION_MS)
         val sizeIndex = cursor.getColumnIndexOrThrow(COLUMN_SIZE_BYTES)
+        val displayNameIndex = cursor.getColumnIndexOrThrow(COLUMN_DISPLAY_NAME)
         while (cursor.moveToNext()) {
             result += Clip(
                 id = cursor.getLong(idIndex),
@@ -125,6 +133,8 @@ class ClipDbHelper(context: Context) :
                 height = cursor.getInt(heightIndex),
                 durationMs = cursor.getLong(durationIndex),
                 sizeBytes = cursor.getLong(sizeIndex),
+                displayName = if (cursor.isNull(displayNameIndex)) null
+                    else cursor.getString(displayNameIndex),
             )
         }
         return result
@@ -144,6 +154,7 @@ class ClipDbHelper(context: Context) :
         height: Int = 0,
         durationMs: Long = 0L,
         sizeBytes: Long = 0L,
+        displayName: String? = null,
     ): Clip {
         val db = writableDatabase
         var newId = 0L
@@ -165,6 +176,7 @@ class ClipDbHelper(context: Context) :
                     put(COLUMN_HEIGHT, height)
                     put(COLUMN_DURATION_MS, durationMs)
                     put(COLUMN_SIZE_BYTES, sizeBytes)
+                    put(COLUMN_DISPLAY_NAME, displayName)
                 },
             )
             db.setTransactionSuccessful()
@@ -183,6 +195,7 @@ class ClipDbHelper(context: Context) :
             height = height,
             durationMs = durationMs,
             sizeBytes = sizeBytes,
+            displayName = displayName,
         )
     }
 
@@ -245,7 +258,7 @@ class ClipDbHelper(context: Context) :
 
     companion object {
         private const val DB_NAME = "paste_tool.db"
-        private const val DB_VERSION = 3
+        private const val DB_VERSION = 4
         private const val MAX_CLIPS_RETURNED = 200
 
         const val TABLE_CLIPS = "clips"
@@ -260,6 +273,7 @@ class ClipDbHelper(context: Context) :
         const val COLUMN_HEIGHT = "height"
         const val COLUMN_DURATION_MS = "duration_ms"
         const val COLUMN_SIZE_BYTES = "size_bytes"
+        const val COLUMN_DISPLAY_NAME = "display_name"
 
         private val CLIP_COLUMNS = arrayOf(
             COLUMN_ID,
@@ -273,6 +287,7 @@ class ClipDbHelper(context: Context) :
             COLUMN_HEIGHT,
             COLUMN_DURATION_MS,
             COLUMN_SIZE_BYTES,
+            COLUMN_DISPLAY_NAME,
         )
     }
 }

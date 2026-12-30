@@ -15,9 +15,10 @@ import java.security.MessageDigest
  * - POST /api/clips sends text from the computer to the phone (source "computer").
  * - POST /api/clips/image uploads an image from the computer to the phone.
  * - POST /api/clips/video uploads a video from the computer to the phone.
- * - Clips saved by the phone app with source "phone" (text, image or video) are
- *   returned by GET /api/clips; media clips point at GET /api/media/{fileName}, which
- *   supports byte ranges so the webpage's video player can seek.
+ * - POST /api/clips/file uploads a generic file from the computer to the phone.
+ * - Clips saved by the phone app with source "phone" (text, image, video or file) are
+ *   returned by GET /api/clips; media/file clips point at GET /api/media/{fileName},
+ *   which supports byte ranges so the webpage's video player can seek.
  * Every request must carry the token generated at start.
  */
 class WebAdminServer(
@@ -59,6 +60,8 @@ class WebAdminServer(
                     handleImageCreate(session)
                 session.method == Method.POST && uri == "/api/clips/video" ->
                     handleVideoCreate(session)
+                session.method == Method.POST && uri == "/api/clips/file" ->
+                    handleFileCreate(session)
                 session.method == Method.DELETE && uri == "/api/clips" -> handleClear(session)
                 session.method == Method.DELETE && CLIP_ITEM_PATH.matches(uri) ->
                     handleDelete(parseId(uri))
@@ -196,6 +199,55 @@ class WebAdminServer(
                     height = saved.height,
                     durationMs = saved.durationMs,
                     sizeBytes = saved.sizeBytes,
+                )
+            }
+        } catch (e: Exception) {
+            ClipMedia.deleteFile(context, saved.fileName)
+            throw e
+        }
+        onDataChanged()
+        return jsonResponse(
+            Response.Status.OK,
+            JSONObject().put("success", true).put("clip", created.toJson()),
+        )
+    }
+
+    private fun handleFileCreate(session: IHTTPSession): Response {
+        val contentType = session.headers["content-type"]
+            ?.substringBefore(';')
+            ?.trim()
+            ?.lowercase()
+            .orEmpty()
+        val rawName = session.parameters["name"]?.firstOrNull()
+        val length = session.headers["content-length"]?.toLongOrNull() ?: -1L
+        if (length <= 0L) {
+            throw ApiException(Response.Status.BAD_REQUEST, "File is empty")
+        }
+        if (length > ClipMedia.MAX_FILE_BYTES) {
+            val maxMb = ClipMedia.MAX_FILE_BYTES / (1024 * 1024)
+            throw ApiException(
+                Response.Status.BAD_REQUEST,
+                "File is too large (max $maxMb MB)",
+            )
+        }
+        val saved = try {
+            // Read exactly Content-Length bytes so HTTP keep-alive connections do not
+            // block waiting for the next request.
+            val bounded = BoundedInputStream(session.inputStream, length)
+            ClipMedia.saveFile(context, bounded, rawName, contentType)
+        } catch (e: IllegalArgumentException) {
+            throw ApiException(Response.Status.BAD_REQUEST, e.message ?: "Invalid file")
+        }
+        val created = try {
+            synchronized(dbLock) {
+                dbHelper.insertClip(
+                    content = "",
+                    source = Clip.SOURCE_COMPUTER,
+                    type = Clip.TYPE_FILE,
+                    fileName = saved.fileName,
+                    mimeType = saved.mimeType,
+                    sizeBytes = saved.sizeBytes,
+                    displayName = saved.displayName,
                 )
             }
         } catch (e: Exception) {
@@ -399,7 +451,12 @@ class WebAdminServer(
             .put("source", source)
             .put("createdAt", createdAt)
             .put("type", type)
-        if ((isImage || isVideo) && !fileName.isNullOrEmpty()) {
+        if (isFile && !fileName.isNullOrEmpty()) {
+            json.put("name", displayName?.takeIf { it.isNotEmpty() } ?: "file")
+            json.put("mimeType", mimeType.orEmpty())
+            json.put("sizeBytes", sizeBytes)
+            json.put("fileUrl", "/api/media/$fileName")
+        } else if ((isImage || isVideo) && !fileName.isNullOrEmpty()) {
             json.put("mimeType", mimeType.orEmpty())
             json.put("width", width)
             json.put("height", height)

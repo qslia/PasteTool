@@ -35,9 +35,23 @@
     <string name="message_input_hint">输入消息…</string>
     <string name="send">发送</string>
     <string name="plus_button">+</string>
-    <string name="more_options">添加图片或视频</string>
+    <string name="more_options">添加图片、视频或文件</string>
     <string name="pick_image">选择图片</string>
     <string name="pick_video">选择视频</string>
+    <string name="pick_file">选择文件</string>
+    <string name="file_message">文件</string>
+    <string name="file_unavailable">文件不可用</string>
+    <string name="file_unknown_size">大小未知</string>
+    <string name="sending_file">正在发送文件…</string>
+    <string name="file_read_failed">无法读取文件</string>
+    <string name="file_read_failed_with_reason">无法读取文件（%1$s）</string>
+    <string name="file_send_failed_with_reason">无法发送文件（%1$s）</string>
+    <string name="file_too_large">文件过大（最大 100 MB）</string>
+    <string name="sent_file_to_computer">文件已发送到电脑</string>
+    <string name="copied_file_to_phone">文件已复制到手机剪贴板</string>
+    <string name="file_copy_failed">无法复制文件</string>
+    <string name="file_saved">文件已保存到 Downloads/PasteTool</string>
+    <string name="file_save_failed">无法保存文件</string>
     <string name="video_message">视频</string>
     <string name="full_screen">全屏</string>
     <string name="video_unavailable">视频不可用</string>
@@ -53,7 +67,7 @@
     <string name="video_copy_failed">无法复制视频</string>
     <string name="video_saved">视频已保存到 Movies/PasteTool</string>
     <string name="video_save_failed">无法保存视频</string>
-    <string name="empty_chat">还没有消息。\n\n请在电脑上打开 Web Admin 网页并发送文字、图片或视频，或者在手机上点击“发送”旁的 + 发送图片或视频。</string>
+    <string name="empty_chat">还没有消息。\n\n请在电脑上打开 Web Admin 网页并发送文字、图片、视频或文件，或者在手机上点击“发送”旁的 + 发送图片、视频或文件。</string>
     <string name="copy_to_phone">复制</string>
     <string name="save_to_phone">保存</string>
     <string name="delete_message">删除消息</string>
@@ -62,7 +76,7 @@
     <string name="copied_to_phone">已复制到手机剪贴板</string>
     <string name="image_saved">图片已保存到 Pictures/PasteTool</string>
     <string name="image_save_failed">无法保存图片</string>
-    <string name="storage_permission_denied">保存图片需要存储权限</string>
+    <string name="storage_permission_denied">保存文件需要存储权限</string>
     <string name="clipboard_unavailable">剪贴板不可用</string>
     <string name="message_required">请输入内容</string>
     <string name="sender_phone">手机</string>
@@ -78,7 +92,7 @@
     <string name="sent_image_to_computer">图片已发送到电脑</string>
 
     <string name="home_intro_title">欢迎使用粘贴工具</string>
-    <string name="home_intro_body">通过 Wi-Fi 在电脑和手机之间以聊天方式共享文字、图片和视频。\n\n1. 点击右上角的 WiFi 图标（齿轮右侧）打开 Web Admin，然后启动服务。\n2. 在连接同一 Wi-Fi 或热点的电脑浏览器中打开显示的地址（其中包含访问令牌）。\n3. 电脑 → 手机：在网页输入框中输入或粘贴文字并点击“发送到手机”，或者粘贴/拖入图片或视频（也可以使用“发送图片”/“发送视频”）。消息、图片和视频会出现在手机的对话中；点击图片或视频可打开查看，点击收到的消息上的“复制”，或点击“保存”将图片/视频保存到手机。\n4. 手机 → 电脑：输入消息并点击“发送”，或点击“发送”旁的 + 选择手机中的图片或视频。网页会自动更新；在网页上使用“复制”或“保存”。\n5. 点击右上角的齿轮图标打开设置（主题、字体大小、语言、帮助与说明）。\n6. 使用完毕后，在 Web Admin 页面或通知栏中停止服务。\n\n注意：所有消息和媒体文件仅保存在本手机的应用存储空间中。如果卸载或删除应用，全部消息和媒体文件也会一并删除——请先保存需要保留的内容。</string>
+    <string name="home_intro_body">通过 Wi-Fi 在电脑和手机之间以聊天方式共享文字、图片、视频和文件。\n\n1. 点击右上角的 WiFi 图标（齿轮右侧）打开 Web Admin，然后启动服务。\n2. 在连接同一 Wi-Fi 或热点的电脑浏览器中打开显示的地址（其中包含访问令牌）。\n3. 电脑 → 手机：在网页输入框中输入或粘贴文字并点击“发送到手机”，或者粘贴/拖入图片、视频或文件（也可以使用“发送图片”/“发送视频”/“发送文件”）。消息、图片、视频和文件会出现在手机的对话中；点击图片或视频可打开查看，点击收到的消息上的“复制”，或点击“保存”将图片/视频/文件保存到手机。\n4. 手机 → 电脑：输入消息并点击“发送”，或点击“发送”旁的 + 选择手机中的图片、视频或文件。网页会自动更新；在网页上使用“复制”或“保存”。\n5. 点击右上角的齿轮图标打开设置（主题、字体大小、语言、帮助与说明）。\n6. 使用完毕后，在 Web Admin 页面或通知栏中停止服务。\n\n注意：所有消息和媒体文件仅保存在本手机的应用存储空间中。如果卸载或删除应用，全部消息和媒体文件也会一并删除——请先保存需要保留的内容。</string>
 
     <string name="web_admin">Web Admin</string>
     <string name="web_admin_running">服务运行中</string>

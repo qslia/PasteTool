@@ -179,6 +179,43 @@
         margin-bottom: 2px;
         background: #000000;
     }
+    .bubble-file {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 190px;
+        max-width: 340px;
+        padding: 4px 0 2px;
+    }
+    .bubble-file-badge {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        width: 42px;
+        height: 42px;
+        border-radius: 10px;
+        background: rgba(0, 0, 0, 0.08);
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+    }
+    .bubble.computer .bubble-file-badge {
+        background: rgba(255, 255, 255, 0.2);
+    }
+    .bubble-file-info {
+        min-width: 0;
+    }
+    .bubble-file-name {
+        font-size: 14px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+    .bubble-file-meta {
+        margin-top: 2px;
+        font-size: 11px;
+        opacity: 0.72;
+    }
     .msg-sender {
         margin-bottom: 4px;
         font-size: 11px;
@@ -305,7 +342,7 @@
     <header class="page-header">
         <div>
             <h1 data-i18n="title">Paste Tool · Web Admin</h1>
-            <p class="subtitle" data-i18n="subtitle">A chat-style clipboard bridge for text, images and videos. Messages sent from the phone appear here automatically — click Copy on a message to put it on the computer clipboard, or send text, images and videos from this computer to the phone.</p>
+            <p class="subtitle" data-i18n="subtitle">A chat-style clipboard bridge for text, images, videos and files. Messages sent from the phone appear here automatically — click Copy on a message to put it on the computer clipboard, or send text, images, videos and files from this computer to the phone.</p>
         </div>
         <div class="lang-switch" role="group" aria-label="Language">
             <button id="langEnButton" type="button" class="lang-btn active" aria-pressed="true">English</button>
@@ -322,7 +359,7 @@
         <div id="chatScroll" class="chat-scroll">
             <div id="chatEmpty" class="chat-empty" data-i18n-html="emptyChat">
                 No messages yet.<br>
-                Send text, an image or a video with the composer below, or use + on the phone to send an image or video.
+                Send text, an image, a video or a file with the composer below, or use + on the phone to send an image, video or file.
             </div>
             <div id="chatList"></div>
         </div>
@@ -332,13 +369,15 @@
                 data-i18n-placeholder="composerPlaceholder"
                 placeholder="Type or paste a message to send to the phone (Ctrl+V)..."></textarea>
             <div class="composer-footer">
-                <span class="hint-inline" data-i18n="hint">Ctrl+Enter sends. You can also paste or drop an image/video here, or click Send image / Send video (image max 10 MB, video max 100 MB).</span>
+                <span class="hint-inline" data-i18n="hint">Ctrl+Enter sends. You can also paste or drop an image/video/file here, or click Send image / Send video / Send file (image max 10 MB, video/file max 100 MB).</span>
                 <div class="form-actions">
                     <button id="clearSendButton" type="button" data-i18n="clear">Clear</button>
                     <button id="sendImageButton" type="button" data-i18n="sendImage">Send image</button>
                     <input id="sendImageInput" type="file" accept="image/*" hidden>
                     <button id="sendVideoButton" type="button" data-i18n="sendVideo">Send video</button>
                     <input id="sendVideoInput" type="file" accept="video/*" hidden>
+                    <button id="sendFileButton" type="button" data-i18n="sendFile">Send file</button>
+                    <input id="sendFileInput" type="file" hidden>
                     <button id="sendButton" type="submit" class="primary" data-i18n="sendToPhone">Send to phone</button>
                 </div>
             </div>
@@ -358,21 +397,23 @@
     var stickToBottom = true;
     var MAX_IMAGE_BYTES = 10 * 1024 * 1024;
     var MAX_VIDEO_BYTES = 100 * 1024 * 1024;
+    var MAX_FILE_BYTES = 100 * 1024 * 1024;
     var LANG_KEY = 'pasteToolWebLang';
 
     var I18N = {
         en: {
             title: 'Paste Tool · Web Admin',
-            subtitle: 'A chat-style clipboard bridge for text, images and videos. Messages sent from the phone appear here automatically — click Copy on a message to put it on the computer clipboard, or send text, images and videos from this computer to the phone.',
+            subtitle: 'A chat-style clipboard bridge for text, images, videos and files. Messages sent from the phone appear here automatically — click Copy on a message to put it on the computer clipboard, or send text, images, videos and files from this computer to the phone.',
             conversation: 'Conversation',
             clearAll: 'Clear all',
             clearAllConfirm: 'Clear the whole conversation on the phone?',
-            emptyChat: 'No messages yet.<br>Send text, an image or a video with the composer below, or use + on the phone to send an image or video.',
+            emptyChat: 'No messages yet.<br>Send text, an image, a video or a file with the composer below, or use + on the phone to send an image, video or file.',
             composerPlaceholder: 'Type or paste a message to send to the phone (Ctrl+V)...',
-            hint: 'Ctrl+Enter sends. You can also paste or drop an image/video here, or click Send image / Send video (image max 10 MB, video max 100 MB).',
+            hint: 'Ctrl+Enter sends. You can also paste or drop an image/video/file here, or click Send image / Send video / Send file (image max 10 MB, video/file max 100 MB).',
             clear: 'Clear',
             sendImage: 'Send image',
             sendVideo: 'Send video',
+            sendFile: 'Send file',
             sendToPhone: 'Send to phone',
             phone: 'Phone',
             computer: 'Computer',
@@ -381,6 +422,7 @@
             save: 'Save',
             delete: 'Delete',
             sharedImage: 'Shared image',
+            fileMessage: 'File',
             msgImageCopied: 'Image copied to computer clipboard',
             msgCopyImageFailed: 'Copy image failed — use Save instead',
             msgTextCopied: 'Copied to computer clipboard',
@@ -392,8 +434,11 @@
             msgVideoTooLarge: 'Video is too large (max 100 MB)',
             msgImageUploadFailed: 'Image upload failed',
             msgVideoUploadFailed: 'Video upload failed',
+            msgFileUploadFailed: 'File upload failed',
             msgImageSent: 'Image sent to phone',
             msgVideoSent: 'Video sent to phone',
+            msgFileSent: 'File sent to phone',
+            msgFileTooLarge: 'File is too large (max 100 MB)',
             msgTextRequired: 'Text is required',
             msgSentToPhone: 'Sent to phone',
             msgClearedAll: 'Cleared all messages',
@@ -401,16 +446,17 @@
         },
         zh: {
             title: '粘贴工具 · 网页管理',
-            subtitle: '聊天式剪贴板桥接工具，支持文字、图片和视频。手机发来的消息会自动显示在这里——点击消息上的“复制”即可复制到电脑剪贴板，也可以从电脑向手机发送文字、图片和视频。',
+            subtitle: '聊天式剪贴板桥接工具，支持文字、图片、视频和文件。手机发来的消息会自动显示在这里——点击消息上的“复制”即可复制到电脑剪贴板，也可以从电脑向手机发送文字、图片、视频和文件。',
             conversation: '对话',
             clearAll: '清空',
             clearAllConfirm: '确定清空手机上的全部对话吗？',
-            emptyChat: '还没有消息。<br>使用下方输入框发送文字、图片或视频，或者在手机上点击 + 发送图片或视频。',
+            emptyChat: '还没有消息。<br>使用下方输入框发送文字、图片、视频或文件，或者在手机上点击 + 发送图片、视频或文件。',
             composerPlaceholder: '输入或粘贴要发送到手机的消息（Ctrl+V）...',
-            hint: 'Ctrl+Enter 发送。也可以在此粘贴或拖入图片/视频，或点击发送图片 / 发送视频（图片最大 10 MB，视频最大 100 MB）。',
+            hint: 'Ctrl+Enter 发送。也可以在此粘贴或拖入图片/视频/文件，或点击发送图片 / 发送视频 / 发送文件（图片最大 10 MB，视频/文件最大 100 MB）。',
             clear: '清空',
             sendImage: '发送图片',
             sendVideo: '发送视频',
+            sendFile: '发送文件',
             sendToPhone: '发送到手机',
             phone: '手机',
             computer: '电脑',
@@ -419,6 +465,7 @@
             save: '保存',
             delete: '删除',
             sharedImage: '分享的图片',
+            fileMessage: '文件',
             msgImageCopied: '图片已复制到电脑剪贴板',
             msgCopyImageFailed: '复制图片失败——请使用“保存”',
             msgTextCopied: '已复制到电脑剪贴板',
@@ -430,8 +477,11 @@
             msgVideoTooLarge: '视频过大（最大 100 MB）',
             msgImageUploadFailed: '图片上传失败',
             msgVideoUploadFailed: '视频上传失败',
+            msgFileUploadFailed: '文件上传失败',
             msgImageSent: '图片已发送到手机',
             msgVideoSent: '视频已发送到手机',
+            msgFileSent: '文件已发送到手机',
+            msgFileTooLarge: '文件过大（最大 100 MB）',
             msgTextRequired: '请输入文字内容',
             msgSentToPhone: '已发送到手机',
             msgClearedAll: '已清空全部消息',
@@ -464,10 +514,13 @@
         'Only video uploads are supported': '仅支持上传视频',
         'Image is empty': '图片为空',
         'Video is empty': '视频为空',
+        'File is empty': '文件为空',
         'Not a valid image': '不是有效的图片',
         'Not a valid video': '不是有效的视频',
+        'Invalid file': '文件无效',
         'Image is too large (max 10 MB)': '图片过大（最大 10 MB）',
         'Video is too large (max 100 MB)': '视频过大（最大 100 MB）',
+        'File is too large (max 100 MB)': '文件过大（最大 100 MB）',
         'Clip not found': '消息不存在',
         'Media not found': '文件不存在',
         'API not found': '接口不存在'
@@ -497,6 +550,8 @@
     var sendImageInput = document.getElementById('sendImageInput');
     var sendVideoButton = document.getElementById('sendVideoButton');
     var sendVideoInput = document.getElementById('sendVideoInput');
+    var sendFileButton = document.getElementById('sendFileButton');
+    var sendFileInput = document.getElementById('sendFileInput');
     var clearSendButton = document.getElementById('clearSendButton');
 
     function pad2(value) {
@@ -514,6 +569,14 @@
             return time;
         }
         return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + time;
+    }
+
+    function formatSize(bytes) {
+        var value = Number(bytes) || 0;
+        if (value <= 0) return '';
+        if (value < 1024) return value + ' B';
+        if (value < 1024 * 1024) return (value / 1024).toFixed(1) + ' KB';
+        return (value / (1024 * 1024)).toFixed(1) + ' MB';
     }
 
     function showMessage(element, text, isError) {
@@ -648,7 +711,7 @@
     }
 
     function mediaUrl(clip) {
-        var url = (clip.type === 'video' ? clip.mediaUrl : clip.imageUrl) || '';
+        var url = clip.fileUrl || clip.mediaUrl || clip.imageUrl || '';
         return url + (url.indexOf('?') >= 0 ? '&' : '?') +
             'token=' + encodeURIComponent(token);
     }
@@ -661,9 +724,11 @@
         if (mime === 'video/3gpp') return '3gp';
         if (mime === 'video/x-msvideo' || mime === 'video/avi') return 'avi';
         if (mime.indexOf('image/') === 0 || mime.indexOf('video/') === 0) return mime.slice(6);
-        var match = /\.([a-z0-9]+)$/i.exec(clip.mediaUrl || clip.imageUrl || '');
+        var match = /\.([a-z0-9]+)$/i.exec(clip.fileUrl || clip.mediaUrl || clip.imageUrl || '');
         if (match) return match[1].toLowerCase();
-        return clip.type === 'video' ? 'mp4' : 'png';
+        if (clip.type === 'video') return 'mp4';
+        if (clip.type === 'file') return 'bin';
+        return 'png';
     }
 
     function guessMime(file) {
@@ -706,6 +771,7 @@
         sendButton.disabled = true;
         sendImageButton.disabled = true;
         sendVideoButton.disabled = true;
+        sendFileButton.disabled = true;
         try {
             var endpoint = isVideo ? '/api/clips/video' : '/api/clips/image';
             var url = endpoint + '?token=' + encodeURIComponent(token);
@@ -734,6 +800,52 @@
             sendButton.disabled = false;
             sendImageButton.disabled = false;
             sendVideoButton.disabled = false;
+            sendFileButton.disabled = false;
+        }
+    }
+
+    async function uploadFile(file) {
+        if (!token) {
+            showMessage(sendMessage, t('msgMissingToken'), true);
+            return;
+        }
+        if (file.size > MAX_FILE_BYTES) {
+            showMessage(sendMessage, t('msgFileTooLarge'), true);
+            return;
+        }
+        sendButton.disabled = true;
+        sendImageButton.disabled = true;
+        sendVideoButton.disabled = true;
+        sendFileButton.disabled = true;
+        try {
+            var mime = guessMime(file) || 'application/octet-stream';
+            var endpoint = '/api/clips/file?token=' + encodeURIComponent(token) +
+                '&name=' + encodeURIComponent(file.name || 'file');
+            var response = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': mime },
+                body: file
+            });
+            var data = null;
+            try {
+                data = await response.json();
+            } catch (e) {
+                data = null;
+            }
+            if (!response.ok) {
+                throw new Error((data && data.error)
+                    ? translateServerError(data.error)
+                    : (t('msgFileUploadFailed') + ' (' + response.status + ')'));
+            }
+            showMessage(sendMessage, t('msgFileSent'), false);
+            await loadClips(true, true);
+        } catch (e) {
+            showMessage(sendMessage, e.message, true);
+        } finally {
+            sendButton.disabled = false;
+            sendImageButton.disabled = false;
+            sendVideoButton.disabled = false;
+            sendFileButton.disabled = false;
         }
     }
 
@@ -741,6 +853,7 @@
         var fromPhone = clip.source === 'phone';
         var isImage = clip.type === 'image';
         var isVideo = clip.type === 'video';
+        var isFile = clip.type === 'file';
         var row = document.createElement('div');
         row.className = 'msg-row ' + (fromPhone ? 'phone' : 'computer');
 
@@ -784,6 +897,31 @@
                 }
             });
             bubble.appendChild(videoEl);
+        } else if (isFile) {
+            mediaFileUrl = mediaUrl(clip);
+            var fileEl = document.createElement('div');
+            fileEl.className = 'bubble-file';
+            var badge = document.createElement('div');
+            badge.className = 'bubble-file-badge';
+            var displayName = clip.name || 'file';
+            var dot = displayName.lastIndexOf('.');
+            badge.textContent = dot > 0 && dot < displayName.length - 1
+                ? displayName.slice(dot + 1, dot + 5).toUpperCase()
+                : 'FILE';
+            var fileInfo = document.createElement('div');
+            fileInfo.className = 'bubble-file-info';
+            var fileNameEl = document.createElement('div');
+            fileNameEl.className = 'bubble-file-name';
+            fileNameEl.textContent = displayName;
+            var fileMetaEl = document.createElement('div');
+            fileMetaEl.className = 'bubble-file-meta';
+            var sizeText = formatSize(clip.sizeBytes);
+            fileMetaEl.textContent = sizeText || clip.mimeType || t('fileMessage');
+            fileInfo.appendChild(fileNameEl);
+            fileInfo.appendChild(fileMetaEl);
+            fileEl.appendChild(badge);
+            fileEl.appendChild(fileInfo);
+            bubble.appendChild(fileEl);
         } else {
             var content = document.createElement('div');
             content.className = 'bubble-content';
@@ -799,7 +937,7 @@
         time.textContent = formatTime(clip.createdAt);
         footer.appendChild(time);
 
-        if (!isVideo) {
+        if (!isVideo && !isFile) {
             var copyButton = document.createElement('button');
             copyButton.type = 'button';
             copyButton.className = 'bubble-btn';
@@ -829,14 +967,16 @@
             footer.appendChild(copyButton);
         }
 
-        // Only media received from the phone needs saving; files sent from this
+        // Only media/files received from the phone need saving; files sent from this
         // computer are already on the computer.
-        if (fromPhone && (isImage || isVideo)) {
+        if (fromPhone && (isImage || isVideo || isFile)) {
             var saveLink = document.createElement('a');
             saveLink.className = 'bubble-btn';
             saveLink.href = mediaFileUrl;
-            saveLink.download = 'paste-' + (isVideo ? 'video' : 'image') + '-' +
-                clip.id + '.' + mediaExt(clip);
+            saveLink.download = isFile
+                ? (clip.name || ('file-' + clip.id + '.' + mediaExt(clip)))
+                : ('paste-' + (isVideo ? 'video' : 'image') + '-' +
+                    clip.id + '.' + mediaExt(clip));
             saveLink.textContent = t('save');
             footer.appendChild(saveLink);
         }
@@ -890,7 +1030,9 @@
             var list = Array.isArray(data) ? data : [];
             var signature = list.map(function (clip) {
                 return clip.id + ':' + clip.type + ':' +
-                    (clip.type === 'text' ? clip.content.length : (clip.imageUrl || clip.mediaUrl));
+                    (clip.type === 'text'
+                        ? clip.content.length
+                        : (clip.fileUrl || clip.imageUrl || clip.mediaUrl));
             }).join(',');
             if (forceRender || signature !== lastSignature) {
                 stickToBottom = forceScroll || lastSignature === null || isNearBottom();
@@ -1012,21 +1154,35 @@
         }
     });
 
-    // Pasting an image or video anywhere on the page sends it to the phone.
+    sendFileButton.addEventListener('click', function () {
+        sendFileInput.click();
+    });
+
+    sendFileInput.addEventListener('change', function () {
+        var file = sendFileInput.files && sendFileInput.files[0];
+        sendFileInput.value = '';
+        if (file) {
+            uploadFile(file);
+        }
+    });
+
+    // Pasting an image, video or file anywhere on the page sends it to the phone.
     document.addEventListener('paste', function (ev) {
         var items = ev.clipboardData && ev.clipboardData.items;
         if (!items) return;
         for (var i = 0; i < items.length; i++) {
             if (items[i].kind !== 'file') continue;
             var itemType = items[i].type || '';
+            var file = items[i].getAsFile();
+            if (!file) continue;
             if (itemType.indexOf('image/') === 0 || itemType.indexOf('video/') === 0) {
-                var file = items[i].getAsFile();
-                if (file) {
-                    ev.preventDefault();
-                    uploadMedia(file, itemType.indexOf('video/') === 0 ? 'video' : 'image');
-                    return;
-                }
+                ev.preventDefault();
+                uploadMedia(file, itemType.indexOf('video/') === 0 ? 'video' : 'image');
+                return;
             }
+            ev.preventDefault();
+            uploadFile(file);
+            return;
         }
     });
 
@@ -1040,18 +1196,14 @@
     document.addEventListener('drop', function (ev) {
         var files = ev.dataTransfer && ev.dataTransfer.files;
         if (!files || !files.length) return;
-        for (var i = 0; i < files.length; i++) {
-            var mime = guessMime(files[i]);
-            if (mime.indexOf('image/') === 0) {
-                ev.preventDefault();
-                uploadMedia(files[i], 'image');
-                return;
-            }
-            if (mime.indexOf('video/') === 0) {
-                ev.preventDefault();
-                uploadMedia(files[i], 'video');
-                return;
-            }
+        ev.preventDefault();
+        var mime = guessMime(files[0]);
+        if (mime.indexOf('image/') === 0) {
+            uploadMedia(files[0], 'image');
+        } else if (mime.indexOf('video/') === 0) {
+            uploadMedia(files[0], 'video');
+        } else {
+            uploadFile(files[0]);
         }
     });
 

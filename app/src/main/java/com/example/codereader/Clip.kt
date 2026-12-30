@@ -12,10 +12,12 @@ data class Clip(
     val height: Int = 0,
     val durationMs: Long = 0L,
     val sizeBytes: Long = 0L,
+    val displayName: String? = null,
 ) {
     val isFromPhone: Boolean get() = source == SOURCE_PHONE
     val isImage: Boolean get() = type == TYPE_IMAGE
     val isVideo: Boolean get() = type == TYPE_VIDEO
+    val isFile: Boolean get() = type == TYPE_FILE
 
     companion object {
         const val SOURCE_PHONE = "phone"
@@ -23,6 +25,7 @@ data class Clip(
         const val TYPE_TEXT = "text"
         const val TYPE_IMAGE = "image"
         const val TYPE_VIDEO = "video"
+        const val TYPE_FILE = "file"
     }
 }
 

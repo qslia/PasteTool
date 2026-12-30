@@ -25,17 +25,48 @@ data class SavedVideo(
     val sizeBytes: Long,
 )
 
+data class SavedFile(
+    val fileName: String,
+    val displayName: String,
+    val mimeType: String,
+    val sizeBytes: Long,
+)
+
 /**
- * Stores images and videos shared through Paste Tool in the app's private files
- * directory (`filesDir/media`). Media is returned to the webpage through the
- * token-protected media endpoint and copied to the phone clipboard through the
- * FileProvider.
+ * Stores images, videos and generic files shared through Paste Tool in the app's
+ * private files directory (`filesDir/media`). Stored media/files are returned to the
+ * webpage through the token-protected media endpoint and copied to the phone clipboard
+ * through the FileProvider.
  */
 object ClipMedia {
     const val MAX_IMAGE_BYTES = 10 * 1024 * 1024
     const val MAX_VIDEO_BYTES = 100 * 1024 * 1024
+    const val MAX_FILE_BYTES = 100 * 1024 * 1024
     private const val MEDIA_DIR_NAME = "media"
     private const val MAX_SERVED_FILE_NAME_LENGTH = 120
+    private const val MAX_DISPLAY_NAME_LENGTH = 200
+
+    private val genericFileExtensions = mapOf(
+        "application/pdf" to "pdf",
+        "application/zip" to "zip",
+        "application/vnd.rar" to "rar",
+        "application/x-7z-compressed" to "7z",
+        "application/x-tar" to "tar",
+        "application/gzip" to "gz",
+        "application/vnd.android.package-archive" to "apk",
+        "text/plain" to "txt",
+        "text/markdown" to "md",
+        "text/csv" to "csv",
+        "application/json" to "json",
+        "application/xml" to "xml",
+        "text/html" to "html",
+        "application/msword" to "doc",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" to "docx",
+        "application/vnd.ms-excel" to "xls",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" to "xlsx",
+        "application/vnd.ms-powerpoint" to "ppt",
+        "application/vnd.openxmlformats-officedocument.presentationml.presentation" to "pptx",
+    )
 
     private val fileNamePattern = Regex("^[A-Za-z0-9][A-Za-z0-9_.-]*$")
 
@@ -212,6 +243,100 @@ object ClipMedia {
         }
     }
 
+    /**
+     * Streams a generic file from [input] into the media directory (up to [maxBytes]),
+     * preserving its original display name for the conversation and keeping a safe
+     * generated name on disk. Throws IllegalArgumentException when the file is empty
+     * or too large.
+     */
+    fun saveFile(
+        context: Context,
+        input: InputStream,
+        displayName: String? = null,
+        mimeHint: String? = null,
+        maxBytes: Int = MAX_FILE_BYTES,
+    ): SavedFile {
+        val dir = mediaDir(context)
+        val tempFile = File(dir, "upload_${UUID.randomUUID()}.tmp")
+        var total = 0L
+        try {
+            tempFile.outputStream().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) {
+                        break
+                    }
+                    total += read
+                    if (total > maxBytes) {
+                        throw IllegalArgumentException(
+                            "File is too large (max ${maxBytes / (1024 * 1024)} MB)"
+                        )
+                    }
+                    output.write(buffer, 0, read)
+                }
+            }
+            require(total > 0L) { "File is empty" }
+            val safeName = sanitizeDisplayName(displayName)
+            val ext = fileExtensionFor(safeName, mimeHint)
+            val fileName = "file_${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}.$ext"
+            val target = File(dir, fileName)
+            if (!tempFile.renameTo(target)) {
+                tempFile.copyTo(target, overwrite = true)
+                tempFile.delete()
+            }
+            return SavedFile(
+                fileName = fileName,
+                displayName = safeName,
+                mimeType = resolveFileMimeType(mimeHint, safeName),
+                sizeBytes = total,
+            )
+        } catch (e: Exception) {
+            tempFile.delete()
+            throw e
+        }
+    }
+
+    fun sanitizeDisplayName(raw: String?): String {
+        val base = raw.orEmpty()
+            .substringAfterLast('/')
+            .substringAfterLast('\\')
+            .trim()
+        val cleaned = base
+            .filter { it >= ' ' && it != '\u007f' }
+            .take(MAX_DISPLAY_NAME_LENGTH)
+            .trim()
+        return cleaned.ifEmpty { "file" }
+    }
+
+    private fun normalizeMime(hint: String?): String? =
+        hint
+            ?.substringBefore(';')
+            ?.trim()
+            ?.lowercase(Locale.ROOT)
+            ?.takeIf { mime ->
+                mime.matches(Regex("^[a-z0-9!#&^_.+-]+/[a-z0-9!#&^_.+-]+$")) &&
+                    mime != "application/octet-stream"
+            }
+
+    private fun resolveFileMimeType(hint: String?, displayName: String): String {
+        normalizeMime(hint)?.let { return it }
+        return mimeTypeForFileName(displayName)
+    }
+
+    private fun fileExtensionFor(displayName: String, mimeHint: String?): String {
+        if (displayName.contains('.')) {
+            val fromName = displayName.substringAfterLast('.', "")
+                .lowercase(Locale.ROOT)
+                .takeIf { it.matches(Regex("^[a-z0-9]{1,10}$")) }
+            if (fromName != null) {
+                return fromName
+            }
+        }
+        val normalized = normalizeMime(mimeHint) ?: return "bin"
+        return genericFileExtensions[normalized] ?: "bin"
+    }
+
     private fun finalizeVideo(
         context: Context,
         tempFile: File,
@@ -386,6 +511,28 @@ object ClipMedia {
         "mkv" -> "video/x-matroska"
         "3gp" -> "video/3gpp"
         "avi" -> "video/x-msvideo"
+        "pdf" -> "application/pdf"
+        "zip" -> "application/zip"
+        "rar" -> "application/vnd.rar"
+        "7z" -> "application/x-7z-compressed"
+        "tar" -> "application/x-tar"
+        "gz" -> "application/gzip"
+        "apk" -> "application/vnd.android.package-archive"
+        "txt", "log" -> "text/plain"
+        "md" -> "text/markdown"
+        "csv" -> "text/csv"
+        "json" -> "application/json"
+        "xml" -> "application/xml"
+        "html", "htm" -> "text/html"
+        "css" -> "text/css"
+        "js" -> "application/javascript"
+        "doc" -> "application/msword"
+        "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        "xls" -> "application/vnd.ms-excel"
+        "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        "ppt" -> "application/vnd.ms-powerpoint"
+        "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        "epub" -> "application/epub+zip"
         else -> "application/octet-stream"
     }
 
