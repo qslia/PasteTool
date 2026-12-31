@@ -210,7 +210,11 @@ class MainActivity : BaseActivity() {
         renderMessages(clips)
     }
 
-    private fun renderMessages(clips: List<Clip>) {
+    private fun renderMessages(
+        clips: List<Clip>,
+        startIndexOverride: Int? = null,
+        restoreScrollY: Int? = null,
+    ) {
         stopInlineVideo()
         messageList.removeAllViews()
         readyToLoadEarlier = false
@@ -227,12 +231,20 @@ class MainActivity : BaseActivity() {
             renderedStartIndex = 0
             return
         }
-        renderedStartIndex = maxOf(0, clips.size - INITIAL_MESSAGE_BATCH)
+        renderedStartIndex = if (startIndexOverride != null) {
+            startIndexOverride.coerceIn(0, clips.size - 1)
+        } else {
+            maxOf(0, clips.size - INITIAL_MESSAGE_BATCH)
+        }
         for (index in renderedStartIndex until clips.size) {
             messageList.addView(createMessageView(clips[index]))
         }
         messageScrollView.post {
-            messageScrollView.fullScroll(View.FOCUS_DOWN)
+            if (restoreScrollY != null) {
+                messageScrollView.scrollTo(0, restoreScrollY)
+            } else {
+                messageScrollView.fullScroll(View.FOCUS_DOWN)
+            }
             messageScrollView.post { readyToLoadEarlier = true }
         }
     }
@@ -447,10 +459,21 @@ class MainActivity : BaseActivity() {
 
     private fun deleteMessage(clip: Clip) {
         stopInlineVideo()
+        val previousScrollY = messageScrollView.scrollY
+        val previousStartIndex = renderedStartIndex
         val deleted = dbHelper.deleteClip(clip.id)
         val messageRes = if (deleted) R.string.message_deleted else R.string.message_delete_failed
         Toast.makeText(this, messageRes, Toast.LENGTH_SHORT).show()
-        refreshClips()
+        if (deleted) {
+            val clips = dbHelper.getAllClips().sortedBy { it.id }
+            renderMessages(
+                clips,
+                startIndexOverride = previousStartIndex,
+                restoreScrollY = previousScrollY,
+            )
+        } else {
+            refreshClips()
+        }
     }
 
     private fun showAddMediaMenu(anchor: View) {
