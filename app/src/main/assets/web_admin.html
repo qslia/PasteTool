@@ -395,6 +395,10 @@
     var messageTimers = new WeakMap();
     var pollInFlight = false;
     var stickToBottom = true;
+    var renderedStartIndex = 0;
+    var loadingEarlier = false;
+    var videoObserver = null;
+    var MESSAGE_BATCH = 20;
     var MAX_IMAGE_BYTES = 10 * 1024 * 1024;
     var MAX_VIDEO_BYTES = 100 * 1024 * 1024;
     var MAX_FILE_BYTES = 100 * 1024 * 1024;
@@ -872,6 +876,35 @@
         }
     }
 
+    function observeVideo(videoEl, url) {
+        if (typeof IntersectionObserver !== 'function') {
+            videoEl.preload = 'metadata';
+            videoEl.src = url;
+            return;
+        }
+        if (!videoObserver) {
+            videoObserver = new IntersectionObserver(function (entries) {
+                entries.forEach(function (entry) {
+                    if (!entry.isIntersecting) {
+                        return;
+                    }
+                    var el = entry.target;
+                    videoObserver.unobserve(el);
+                    var pendingUrl = el.getAttribute('data-src');
+                    if (!pendingUrl) {
+                        return;
+                    }
+                    el.removeAttribute('data-src');
+                    el.preload = 'metadata';
+                    el.src = pendingUrl;
+                });
+            }, { root: chatScroll, rootMargin: '120px 0px' });
+        }
+        videoEl.preload = 'none';
+        videoEl.setAttribute('data-src', url);
+        videoObserver.observe(videoEl);
+    }
+
     function buildMessage(clip) {
         var fromPhone = clip.source === 'phone';
         var isImage = clip.type === 'image';
@@ -912,13 +945,12 @@
             videoEl.className = 'bubble-video';
             videoEl.controls = true;
             videoEl.playsInline = true;
-            videoEl.preload = 'metadata';
-            videoEl.src = mediaFileUrl;
             videoEl.addEventListener('loadedmetadata', function () {
                 if (stickToBottom) {
                     scrollChatToBottom();
                 }
             });
+            observeVideo(videoEl, mediaFileUrl);
             bubble.appendChild(videoEl);
         } else if (isFile) {
             mediaFileUrl = mediaUrl(clip);
@@ -1025,14 +1057,53 @@
         return row;
     }
 
-    function renderClips() {
-        var ordered = clips.slice().sort(function (a, b) { return a.id - b.id; });
+    function sortedClips() {
+        return clips.slice().sort(function (a, b) { return a.id - b.id; });
+    }
+
+    function renderClips(preferredStartIndex) {
+        var ordered = sortedClips();
         chatCount.textContent = ordered.length ? '· ' + ordered.length : '';
+        if (ordered.length === 0) {
+            renderedStartIndex = 0;
+        } else if (typeof preferredStartIndex === 'number' &&
+                   preferredStartIndex >= 0 && preferredStartIndex < ordered.length) {
+            renderedStartIndex = preferredStartIndex;
+        } else {
+            renderedStartIndex = Math.max(0, ordered.length - MESSAGE_BATCH);
+        }
+        if (videoObserver) {
+            var pendingVideos = chatList.querySelectorAll('video[data-src]');
+            for (var j = 0; j < pendingVideos.length; j++) {
+                videoObserver.unobserve(pendingVideos[j]);
+            }
+        }
         chatList.replaceChildren();
-        ordered.forEach(function (clip) {
-            chatList.appendChild(buildMessage(clip));
-        });
+        var fragment = document.createDocumentFragment();
+        for (var i = renderedStartIndex; i < ordered.length; i++) {
+            fragment.appendChild(buildMessage(ordered[i]));
+        }
+        chatList.appendChild(fragment);
         chatEmpty.hidden = ordered.length > 0;
+    }
+
+    function loadEarlierMessages() {
+        if (loadingEarlier || renderedStartIndex <= 0) {
+            return;
+        }
+        loadingEarlier = true;
+        var ordered = sortedClips();
+        var newStart = Math.max(0, renderedStartIndex - MESSAGE_BATCH);
+        var oldScrollHeight = chatScroll.scrollHeight;
+        var oldScrollTop = chatScroll.scrollTop;
+        var fragment = document.createDocumentFragment();
+        for (var i = newStart; i < renderedStartIndex; i++) {
+            fragment.appendChild(buildMessage(ordered[i]));
+        }
+        chatList.insertBefore(fragment, chatList.firstChild);
+        renderedStartIndex = newStart;
+        chatScroll.scrollTop = oldScrollTop + (chatScroll.scrollHeight - oldScrollHeight);
+        loadingEarlier = false;
     }
 
     function isNearBottom() {
@@ -1058,10 +1129,16 @@
                         : (clip.fileUrl || clip.imageUrl || clip.mediaUrl));
             }).join(',');
             if (forceRender || signature !== lastSignature) {
-                stickToBottom = forceScroll || lastSignature === null || isNearBottom();
+                var previousStartIndex = renderedStartIndex;
+                var hadSignature = lastSignature !== null;
+                stickToBottom = forceScroll || !hadSignature || isNearBottom();
                 clips = list;
                 lastSignature = signature;
-                renderClips();
+                if (stickToBottom || !hadSignature) {
+                    renderClips();
+                } else {
+                    renderClips(previousStartIndex);
+                }
                 if (stickToBottom) {
                     scrollChatToBottom();
                 }
@@ -1097,7 +1174,7 @@
         langZhButton.classList.toggle('active', currentLang === 'zh');
         langEnButton.setAttribute('aria-pressed', currentLang === 'en' ? 'true' : 'false');
         langZhButton.setAttribute('aria-pressed', currentLang === 'zh' ? 'true' : 'false');
-        renderClips();
+        renderClips(renderedStartIndex);
     }
 
     function setLanguage(lang) {
@@ -1229,6 +1306,9 @@
 
     chatScroll.addEventListener('scroll', function () {
         stickToBottom = isNearBottom();
+        if (chatScroll.scrollTop <= 80 && renderedStartIndex > 0) {
+            loadEarlierMessages();
+        }
     });
 
     clearAllButton.addEventListener('click', async function () {
