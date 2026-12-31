@@ -175,6 +175,7 @@
     }
     .lang-btn.active:hover { background: var(--primary); }
     .card {
+        position: relative;
         margin-top: 0;
         flex: 1;
         min-width: 0;
@@ -200,11 +201,57 @@
         margin: 0;
         font-size: 17px;
     }
-    .count {
-        margin-left: 8px;
+    .chat-header-meta {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+    .connection-status {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
         color: var(--muted);
-        font-size: 14px;
-        font-weight: normal;
+        font-size: 12px;
+        white-space: nowrap;
+    }
+    .connection-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--muted);
+        box-shadow: 0 0 0 2px rgba(128, 128, 128, 0.16);
+    }
+    .connection-status.connected .connection-dot {
+        background: var(--success);
+        box-shadow: 0 0 0 2px rgba(46, 125, 50, 0.18);
+    }
+    .connection-status.offline .connection-dot {
+        background: var(--danger);
+        box-shadow: 0 0 0 2px rgba(211, 47, 47, 0.18);
+    }
+    .connection-status.connecting .connection-dot {
+        animation: connectionPulse 1.2s ease-in-out infinite;
+    }
+    @keyframes connectionPulse {
+        0%, 100% { opacity: 0.4; }
+        50% { opacity: 1; }
+    }
+    .count-pill {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 30px;
+        height: 24px;
+        padding: 0 9px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: var(--chat-bg);
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 600;
+        line-height: 1;
     }
     .message {
         min-height: 20px;
@@ -391,7 +438,62 @@
         padding: 10px 12px 12px;
         border-top: 1px solid var(--border);
         background: var(--card);
+        transition: transform 180ms ease, opacity 180ms ease;
+        will-change: transform, opacity;
     }
+    .composer.composer-closing {
+        transform: translateY(100%);
+        opacity: 0;
+        pointer-events: none;
+    }
+    .composer.composer-hidden {
+        display: none;
+    }
+    .show-composer-btn {
+        position: absolute;
+        left: 50%;
+        bottom: 16px;
+        z-index: 5;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 16px;
+        border: none;
+        border-radius: 999px;
+        background: var(--primary);
+        color: var(--on-primary);
+        font-size: 13px;
+        font-weight: 600;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
+        opacity: 0;
+        pointer-events: none;
+        transform: translate(-50%, 10px);
+        transition: opacity 180ms ease, transform 180ms ease, background 120ms ease;
+        white-space: nowrap;
+    }
+    .show-composer-btn.visible {
+        opacity: 1;
+        pointer-events: auto;
+        transform: translate(-50%, 0);
+    }
+    .show-composer-btn:hover { background: var(--primary-dark); }
+    .show-composer-btn svg { flex-shrink: 0; }
+    .show-composer-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 20px;
+        height: 20px;
+        padding: 0 5px;
+        border: 1px solid currentColor;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1;
+    }
+    .show-composer-count[hidden] { display: none; }
     .composer .message { margin: 0 0 6px; min-height: 0; }
     .composer-box { position: relative; }
     textarea {
@@ -520,7 +622,14 @@
 
     <section class="card">
         <div class="chat-header">
-            <h2><span data-i18n="conversation">Conversation</span> <span id="chatCount" class="count"></span></h2>
+            <h2 data-i18n="conversation">Conversation</h2>
+            <div class="chat-header-meta">
+                <span id="connectionStatus" class="connection-status connecting" role="status" aria-live="polite">
+                    <span class="connection-dot" aria-hidden="true"></span>
+                    <span id="connectionStatusText" data-i18n="statusConnecting">Connecting</span>
+                </span>
+                <span id="chatCount" class="count-pill" title="0 messages" aria-label="0 messages">0</span>
+            </div>
         </div>
         <div id="chatMessage" class="message chat-message" role="status" aria-live="polite"></div>
         <div id="chatScroll" class="chat-scroll">
@@ -562,6 +671,16 @@
                 </div>
             </div>
         </form>
+        <button id="showComposerButton" type="button" class="show-composer-btn"
+            title="Latest · Show input" aria-label="Latest · Show input"
+            data-i18n-title="showInputAndLatest" tabindex="-1" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 5v14M5 12l7 7 7-7"/>
+            </svg>
+            <span data-i18n="showInputAndLatest">Latest · Show input</span>
+            <span id="showComposerCount" class="show-composer-count" hidden></span>
+        </button>
     </section>
 </div>
 
@@ -575,10 +694,21 @@
     var messageTimers = new WeakMap();
     var pollInFlight = false;
     var stickToBottom = true;
+    var composerVisible = true;
+    var composerScrollAccumulator = 0;
+    var lastComposerScrollTop = 0;
+    var suppressComposerAutoHide = false;
+    var composerSuppressTimer = null;
+    var composerHideTimer = null;
+    var unseenMessageCount = 0;
+    var connectionState = 'connecting';
     var renderedStartIndex = 0;
     var loadingEarlier = false;
     var videoObserver = null;
     var MESSAGE_BATCH = 20;
+    var COMPOSER_SCROLL_SLOP = 24;
+    var COMPOSER_SHOW_DISTANCE = 96;
+    var COMPOSER_ANIMATION_MS = 180;
     var MAX_IMAGE_BYTES = 10 * 1024 * 1024;
     var MAX_VIDEO_BYTES = 100 * 1024 * 1024;
     var MAX_FILE_BYTES = 100 * 1024 * 1024;
@@ -592,7 +722,12 @@
             title: 'Paste Tool · Web Admin',
             subtitle: 'A chat-style clipboard bridge for text, images, videos and files. Messages sent from the phone appear here automatically — click Copy on a message to put it on the computer clipboard, or send text, images, videos and files from this computer to the phone.',
             conversation: 'Conversation',
+            statusConnecting: 'Connecting',
+            statusConnected: 'Connected',
+            statusOffline: 'Offline',
+            messageCount: '%d messages',
             emptyChat: 'No messages yet.<br>Send text, an image, a video or a file with the composer below, or use + on the phone to send an image, video or file.',
+            showInputAndLatest: 'Latest · Show input',
             composerPlaceholder: 'Type or paste a message to send to the phone (Ctrl+V)...',
             hint: 'Ctrl+Enter sends. You can also paste or drop images/videos/files here, or click Send image / Send video / Send file (multiple selection supported; image max 10 MB, video/file max 100 MB).',
             clear: 'Clear',
@@ -637,7 +772,12 @@
             title: '粘贴工具 · 网页管理',
             subtitle: '聊天式剪贴板桥接工具，支持文字、图片、视频和文件。手机发来的消息会自动显示在这里——点击消息上的“复制”即可复制到电脑剪贴板，也可以从电脑向手机发送文字、图片、视频和文件。',
             conversation: '对话',
+            statusConnecting: '连接中',
+            statusConnected: '已连接',
+            statusOffline: '离线',
+            messageCount: '%d 条消息',
             emptyChat: '还没有消息。<br>使用下方输入框发送文字、图片、视频或文件，或者在手机上点击 + 发送图片、视频或文件。',
+            showInputAndLatest: '最新消息 · 显示输入框',
             composerPlaceholder: '输入或粘贴要发送到手机的消息（Ctrl+V）...',
             hint: 'Ctrl+Enter 发送。也可以在此粘贴或拖入图片/视频/文件，或点击发送图片 / 发送视频 / 发送文件（支持一次选择多个文件；图片最大 10 MB，视频/文件最大 100 MB）。',
             clear: '清空',
@@ -733,6 +873,8 @@
     }
 
     var chatCount = document.getElementById('chatCount');
+    var connectionStatus = document.getElementById('connectionStatus');
+    var connectionStatusText = document.getElementById('connectionStatusText');
     var chatMessage = document.getElementById('chatMessage');
     var chatScroll = document.getElementById('chatScroll');
     var chatEmpty = document.getElementById('chatEmpty');
@@ -741,6 +883,8 @@
     var langZhButton = document.getElementById('langZhButton');
 
     var sendForm = document.getElementById('sendForm');
+    var showComposerButton = document.getElementById('showComposerButton');
+    var showComposerCount = document.getElementById('showComposerCount');
     var sendMessage = document.getElementById('sendMessage');
     var sendText = document.getElementById('sendText');
     var sendButton = document.getElementById('sendButton');
@@ -751,6 +895,45 @@
     var sendFileButton = document.getElementById('sendFileButton');
     var sendFileInput = document.getElementById('sendFileInput');
     var clearSendButton = document.getElementById('clearSendButton');
+
+    function setConnectionStatus(state) {
+        if (connectionState === state) {
+            return;
+        }
+        connectionState = state;
+        connectionStatus.className = 'connection-status ' + state;
+        var key = state === 'connected'
+            ? 'statusConnected'
+            : (state === 'offline' ? 'statusOffline' : 'statusConnecting');
+        connectionStatusText.setAttribute('data-i18n', key);
+        connectionStatusText.textContent = t(key);
+    }
+
+    function updateChatCount(count) {
+        chatCount.textContent = String(count);
+        var label = t('messageCount').replace('%d', String(count));
+        chatCount.title = label;
+        chatCount.setAttribute('aria-label', label);
+    }
+
+    function updateShowComposerCount() {
+        if (unseenMessageCount > 0) {
+            showComposerCount.textContent = unseenMessageCount > 99
+                ? '99+'
+                : String(unseenMessageCount);
+            showComposerCount.hidden = false;
+        } else {
+            showComposerCount.textContent = '';
+            showComposerCount.hidden = true;
+        }
+    }
+
+    function resetUnseenMessages() {
+        if (unseenMessageCount !== 0) {
+            unseenMessageCount = 0;
+            updateShowComposerCount();
+        }
+    }
 
     function pad2(value) {
         return String(value).padStart(2, '0');
@@ -800,6 +983,7 @@
 
     async function api(path, method, body) {
         if (!token) {
+            setConnectionStatus('offline');
             throw new Error(t('msgMissingToken'));
         }
         var separator = path.indexOf('?') >= 0 ? '&' : '?';
@@ -809,7 +993,18 @@
             options.headers = { 'Content-Type': 'application/json' };
             options.body = JSON.stringify(body);
         }
-        var response = await fetch(url, options);
+        var response;
+        try {
+            response = await fetch(url, options);
+        } catch (e) {
+            setConnectionStatus('offline');
+            throw e;
+        }
+        if (response.ok) {
+            setConnectionStatus('connected');
+        } else if (response.status === 401 || response.status >= 500) {
+            setConnectionStatus('offline');
+        }
         var data = null;
         try {
             data = await response.json();
@@ -1270,8 +1465,9 @@
     }
 
     function renderClips(preferredStartIndex) {
+        suppressComposerAutoHideBriefly(140);
         var ordered = sortedClips();
-        chatCount.textContent = ordered.length ? '· ' + ordered.length : '';
+        updateChatCount(ordered.length);
         if (ordered.length === 0) {
             renderedStartIndex = 0;
         } else if (typeof preferredStartIndex === 'number' &&
@@ -1293,6 +1489,9 @@
         }
         chatList.appendChild(fragment);
         chatEmpty.hidden = ordered.length > 0;
+        if (ordered.length === 0 && !composerVisible) {
+            showComposer(false);
+        }
     }
 
     function loadEarlierMessages() {
@@ -1310,6 +1509,7 @@
         }
         chatList.insertBefore(fragment, chatList.firstChild);
         renderedStartIndex = newStart;
+        suppressComposerAutoHideBriefly(140);
         chatScroll.scrollTop = oldScrollTop + (chatScroll.scrollHeight - oldScrollHeight);
         loadingEarlier = false;
     }
@@ -1319,7 +1519,101 @@
     }
 
     function scrollChatToBottom() {
+        suppressComposerAutoHideBriefly(140);
         chatScroll.scrollTop = chatScroll.scrollHeight;
+    }
+
+    function suppressComposerAutoHideBriefly(duration) {
+        suppressComposerAutoHide = true;
+        clearTimeout(composerSuppressTimer);
+        composerSuppressTimer = setTimeout(finishComposerAutoHideSuppression, duration || 140);
+    }
+
+    function finishComposerAutoHideSuppression() {
+        clearTimeout(composerSuppressTimer);
+        composerSuppressTimer = null;
+        suppressComposerAutoHide = false;
+        lastComposerScrollTop = chatScroll.scrollTop;
+        composerScrollAccumulator = 0;
+    }
+
+    function updateComposerForScroll(scrollTop) {
+        if (suppressComposerAutoHide) {
+            lastComposerScrollTop = scrollTop;
+            composerScrollAccumulator = 0;
+            return;
+        }
+        var maxScroll = Math.max(0, chatScroll.scrollHeight - chatScroll.clientHeight);
+        if (maxScroll <= 0) {
+            lastComposerScrollTop = scrollTop;
+            composerScrollAccumulator = 0;
+            return;
+        }
+        var delta = scrollTop - lastComposerScrollTop;
+        lastComposerScrollTop = scrollTop;
+        if (delta === 0) {
+            return;
+        }
+        if ((delta > 0 && composerScrollAccumulator < 0) ||
+            (delta < 0 && composerScrollAccumulator > 0)) {
+            composerScrollAccumulator = 0;
+        }
+        composerScrollAccumulator += delta;
+        var distanceFromBottom = maxScroll - scrollTop;
+        if (composerVisible) {
+            var hideDistance = chatScroll.clientHeight;
+            if (delta < 0 &&
+                composerScrollAccumulator <= -COMPOSER_SCROLL_SLOP &&
+                distanceFromBottom > hideDistance) {
+                hideComposer();
+            }
+        } else if (distanceFromBottom <= COMPOSER_SHOW_DISTANCE) {
+            showComposer(true);
+        }
+    }
+
+    function hideComposer() {
+        if (!composerVisible) {
+            return;
+        }
+        composerVisible = false;
+        lastComposerScrollTop = chatScroll.scrollTop;
+        composerScrollAccumulator = 0;
+        if (document.activeElement === sendText) {
+            sendText.blur();
+        }
+        sendForm.classList.add('composer-closing');
+        clearTimeout(composerHideTimer);
+        composerHideTimer = setTimeout(function () {
+            if (!composerVisible) {
+                sendForm.classList.add('composer-hidden');
+            }
+        }, COMPOSER_ANIMATION_MS);
+        showComposerButton.classList.add('visible');
+        showComposerButton.setAttribute('aria-hidden', 'false');
+        showComposerButton.tabIndex = 0;
+    }
+
+    function showComposer(scrollToBottom) {
+        var wasHidden = !composerVisible;
+        composerVisible = true;
+        resetUnseenMessages();
+        clearTimeout(composerHideTimer);
+        sendForm.classList.remove('composer-hidden');
+        if (wasHidden) {
+            // Force layout so the composer starts from its hidden position.
+            void sendForm.offsetHeight;
+        }
+        sendForm.classList.remove('composer-closing');
+        showComposerButton.classList.remove('visible');
+        showComposerButton.setAttribute('aria-hidden', 'true');
+        showComposerButton.tabIndex = -1;
+        if (scrollToBottom && wasHidden) {
+            scrollChatToBottom();
+        } else {
+            lastComposerScrollTop = chatScroll.scrollTop;
+            composerScrollAccumulator = 0;
+        }
     }
 
     async function loadClips(forceRender, forceScroll) {
@@ -1336,9 +1630,26 @@
                         ? clip.content.length
                         : (clip.fileUrl || clip.imageUrl || clip.mediaUrl));
             }).join(',');
-            if (forceRender || signature !== lastSignature) {
+            var signatureChanged = signature !== lastSignature;
+            if (forceRender || signatureChanged) {
                 var previousStartIndex = renderedStartIndex;
                 var hadSignature = lastSignature !== null;
+                if (hadSignature && signatureChanged && !forceScroll && !isNearBottom()) {
+                    var knownIds = {};
+                    for (var p = 0; p < clips.length; p++) {
+                        knownIds[clips[p].id] = true;
+                    }
+                    var addedCount = 0;
+                    for (var q = 0; q < list.length; q++) {
+                        if (!knownIds[list[q].id]) {
+                            addedCount += 1;
+                        }
+                    }
+                    if (addedCount > 0) {
+                        unseenMessageCount += addedCount;
+                        updateShowComposerCount();
+                    }
+                }
                 stickToBottom = forceScroll || !hadSignature || isNearBottom();
                 clips = list;
                 lastSignature = signature;
@@ -1569,9 +1880,17 @@
 
     chatScroll.addEventListener('scroll', function () {
         stickToBottom = isNearBottom();
+        if (stickToBottom) {
+            resetUnseenMessages();
+        }
         if (chatScroll.scrollTop <= 80 && renderedStartIndex > 0) {
             loadEarlierMessages();
         }
+        updateComposerForScroll(chatScroll.scrollTop);
+    });
+
+    showComposerButton.addEventListener('click', function () {
+        showComposer(true);
     });
 
     langEnButton.addEventListener('click', function () {
