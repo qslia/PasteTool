@@ -18,6 +18,8 @@ object WebAdminServerManager {
 
     private const val PREFS_NAME = "web_admin_prefs"
     private const val KEY_TOKEN = "token"
+    private const val KEY_EASY_USERNAME = "easy_username"
+    private const val KEY_EASY_PASSWORD = "easy_password"
     private const val HTML_ASSET = "web_admin.html"
     private const val PORT_START = 8080
     private const val PORT_COUNT = 10
@@ -37,7 +39,30 @@ object WebAdminServerManager {
 
     fun currentUrl(): String? = serverUrl
 
+    fun currentEasyUrl(): String? = serverUrl?.substringBefore('?')
+
     fun lastError(): String? = lastError
+
+    fun getEasyCredentials(context: Context): Pair<String, String>? {
+        val prefs = context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val username = prefs.getString(KEY_EASY_USERNAME, null)
+            ?.takeIf { it.isNotBlank() }
+            ?: return null
+        val password = prefs.getString(KEY_EASY_PASSWORD, null)
+            ?.takeIf { it.isNotBlank() }
+            ?: return null
+        return username to password
+    }
+
+    fun setEasyCredentials(context: Context, username: String, password: String) {
+        context.applicationContext
+            .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_EASY_USERNAME, username)
+            .putString(KEY_EASY_PASSWORD, password)
+            .apply()
+    }
 
     fun start(context: Context): Boolean {
         val appContext = context.applicationContext

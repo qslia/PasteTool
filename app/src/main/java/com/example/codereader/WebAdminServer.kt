@@ -8,6 +8,7 @@ import org.json.JSONObject
 import java.io.FileInputStream
 import java.io.InputStream
 import java.security.MessageDigest
+import java.util.HashMap
 
 /**
  * Local web admin server: serves the paste-tool web page, the clip API and stored media.
@@ -19,7 +20,9 @@ import java.security.MessageDigest
  * - Clips saved by the phone app with source "phone" (text, image, video or file) are
  *   returned by GET /api/clips; media/file clips point at GET /api/media/{fileName},
  *   which supports byte ranges so the webpage's video player can seek.
- * Every request must carry the token generated at start.
+ * Every API/media request must carry the token generated at start. A browser opening
+ * GET / or /index.html without a token gets a login page guarded by the account and
+ * password set on the phone, then is redirected to the tokenized conversation URL.
  */
 class WebAdminServer(
     hostname: String,
@@ -34,15 +37,23 @@ class WebAdminServer(
     private val dbLock = Any()
 
     override fun serve(session: IHTTPSession): Response {
+        val uri = session.uri
         if (!isTokenValid(session)) {
-            return if (session.uri.startsWith("/api/")) {
+            if (session.method == Method.GET && (uri == "/" || uri == "/index.html")) {
+                // Easy no-token entry: ask for the account/password set on the phone
+                // before revealing the tokenized private conversation link.
+                return handleLoginPage(session, null)
+            }
+            if (session.method == Method.POST && uri == "/login") {
+                return handleLogin(session)
+            }
+            return if (uri.startsWith("/api/")) {
                 jsonError(Response.Status.UNAUTHORIZED, "Invalid token")
             } else {
                 newFixedLengthResponse(Response.Status.UNAUTHORIZED, MIME_PLAINTEXT, "Unauthorized")
             }
         }
 
-        val uri = session.uri
         return try {
             when {
                 session.method == Method.GET && (uri == "/" || uri == "/index.html") -> {
@@ -91,6 +102,122 @@ class WebAdminServer(
             provided.toByteArray(Charsets.UTF_8),
             token.toByteArray(Charsets.UTF_8),
         )
+    }
+
+    private fun handleLoginPage(session: IHTTPSession, errorMessage: String?): Response {
+        val zh = session.headers["accept-language"]?.lowercase()?.startsWith("zh") == true
+        val configured = WebAdminServerManager.getEasyCredentials(context) != null
+        val title = if (zh) "粘贴工具 · 登录" else "Paste Tool · Login"
+        val heading = if (zh) "粘贴工具" else "Paste Tool"
+        val description = when {
+            !configured && zh ->
+                "简易入口尚未启用。请先在手机上的 Web Admin 页面设置账号和密码。"
+            !configured ->
+                "Easy access is not enabled. Set an account and password in Web Admin on the phone first."
+            zh -> "请输入手机上设置的账号和密码，登录后会进入带令牌的私密对话链接。"
+            else -> "Enter the account and password set in Web Admin on the phone to open the private tokenized conversation link."
+        }
+        val usernameLabel = if (zh) "账号" else "Account"
+        val passwordLabel = if (zh) "密码" else "Password"
+        val loginLabel = if (zh) "登录" else "Log in"
+        val errorHtml = if (errorMessage.isNullOrEmpty()) {
+            ""
+        } else {
+            "<p class=\"error\">${htmlEscape(errorMessage)}</p>"
+        }
+        val formHtml = if (configured) {
+            """
+            <form method="post" action="/login" autocomplete="on">
+                <label>$usernameLabel<input name="username" type="text" autocomplete="username" required autofocus></label>
+                <label>$passwordLabel<input name="password" type="password" autocomplete="current-password" required></label>
+                <button type="submit">$loginLabel</button>
+            </form>
+            """.trimIndent()
+        } else {
+            ""
+        }
+        val html = """
+            <!DOCTYPE html>
+            <html lang="${if (zh) "zh-CN" else "en"}">
+            <head>
+            <meta charset="utf-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1">
+            <title>$title</title>
+            <style>
+                body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: #f5f5f7; color: #222; }
+                .card { max-width: 360px; margin: 12vh auto 0; padding: 24px; background: #fff; border: 1px solid #e0e0e0; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+                h1 { margin: 0 0 10px; font-size: 21px; }
+                p { margin: 0 0 16px; color: #666; font-size: 14px; line-height: 1.5; }
+                label { display: block; margin-bottom: 12px; font-size: 13px; color: #444; }
+                input { display: block; width: 100%; box-sizing: border-box; margin-top: 5px; padding: 10px 12px; border: 1px solid #e0e0e0; border-radius: 8px; font-size: 15px; }
+                input:focus { outline: 2px solid rgba(98,0,238,.25); border-color: #6200ee; }
+                button { width: 100%; height: 42px; border: 0; border-radius: 8px; background: #6200ee; color: #fff; font-size: 15px; cursor: pointer; }
+                button:hover { background: #4a00b0; }
+                .error { color: #d32f2f; }
+            </style>
+            </head>
+            <body>
+            <div class="card">
+                <h1>$heading</h1>
+                <p>$description</p>
+                $errorHtml
+                $formHtml
+            </div>
+            </body>
+            </html>
+        """.trimIndent()
+        return htmlResponse(Response.Status.OK, html)
+    }
+
+    private fun handleLogin(session: IHTTPSession): Response {
+        val zh = session.headers["accept-language"]?.lowercase()?.startsWith("zh") == true
+        val credentials = WebAdminServerManager.getEasyCredentials(context)
+        if (credentials == null) {
+            val message = if (zh) {
+                "简易入口尚未启用。请先在手机上的 Web Admin 页面设置账号和密码。"
+            } else {
+                "Easy access is not enabled. Set an account and password in Web Admin on the phone first."
+            }
+            return handleLoginPage(session, message)
+        }
+        try {
+            session.parseBody(HashMap<String, String>())
+        } catch (e: Exception) {
+            val message = if (zh) "登录请求无效" else "Invalid login request"
+            return handleLoginPage(session, message)
+        }
+        val username = session.parameters["username"]?.firstOrNull().orEmpty()
+        val password = session.parameters["password"]?.firstOrNull().orEmpty()
+        val userMatches = MessageDigest.isEqual(
+            username.toByteArray(Charsets.UTF_8),
+            credentials.first.toByteArray(Charsets.UTF_8),
+        )
+        val passMatches = MessageDigest.isEqual(
+            password.toByteArray(Charsets.UTF_8),
+            credentials.second.toByteArray(Charsets.UTF_8),
+        )
+        if (!userMatches || !passMatches) {
+            val message = if (zh) "账号或密码错误" else "Incorrect account or password"
+            return handleLoginPage(session, message)
+        }
+        val response = newFixedLengthResponse(Response.Status.FOUND, MIME_PLAINTEXT, "")
+        response.addHeader("Location", "/?token=$token")
+        response.addHeader("Cache-Control", "no-store")
+        return response
+    }
+
+    private fun htmlEscape(text: String): String = text
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&#39;")
+
+    private fun htmlResponse(status: Response.IStatus, html: String): Response {
+        val response = newFixedLengthResponse(status, "text/html; charset=utf-8", html)
+        response.addHeader("Cache-Control", "no-store")
+        response.addHeader("X-Frame-Options", "DENY")
+        return response
     }
 
     private fun handleList(): Response {

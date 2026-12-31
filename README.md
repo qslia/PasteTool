@@ -48,12 +48,12 @@ Hand-drawn vector wireframes of the two sides (not screenshots):
   - Auto-scrolls to the newest message; timestamps shown as `HH:mm` today, `MM-dd HH:mm` for older messages; line breaks and indentation are preserved.
   - Keyboard-aware layout (composer stays above the soft keyboard).
 - **Web Admin over Wi-Fi** (computer browser):
-  - Tap the **WiFi icon** in the phone's header (right of the gear) to open **Web Admin**, then start the embedded HTTP server (NanoHTTPD) and show a URL with an access token.
+  - Tap the **WiFi icon** in the phone's header (right of the gear) to open **Web Admin**, set an **easy link login** (account and password) on the phone, then start the embedded HTTP server (NanoHTTPD). The screen shows an **easy link** (short URL without a token) plus the full URL with an access token. Typing only the easy link (for example `http://192.168.1.20:8080/`) in the computer browser opens a login page; entering the account and password set on the phone redirects to the full `/?token=...` private link, so the token does not have to be typed manually. The easy link stays disabled until both account and password are set. All `/api/*` and media requests still require the token.
   - **Language switch (English / 中文简体)**: buttons at the top right of the webpage switch the page language and save the choice in the browser's `localStorage` (`pasteToolWebLang`); all headings, buttons, placeholders, sender names, status messages, confirmations and server errors are translated.
   - **Conversation view**: live chat thread (auto-refreshes every 1.5 s) showing text, image, video and file messages with sender names (**Phone** / **Computer**); messages from the phone appear on the left, messages sent from the computer on the right.
   - Every text bubble has **Copy** (uses an `execCommand('copy')` fallback so it works over the local `http://` address) and **Delete**. Image bubbles have **Copy** (best effort, see below), **Save** (downloads the image) and **Delete** — except images sent from this computer, which only have **Copy** and **Delete** because they already exist on the computer. Clicking an image opens it full size. Video bubbles have an inline HTML5 `<video>` player with controls and **Delete**; videos sent from the phone also have **Save** (download), while videos sent from this computer only have **Delete**. File bubbles show the original file name, extension badge and size with **Delete**, plus **Save** (download with the original name) for files sent from the phone. **Clear all** empties the conversation.
   - **Composer** at the bottom: type or paste text and click **Send to phone** (or Ctrl+Enter); send an image, video or generic file by pasting it anywhere on the page, dragging and dropping it, or clicking **Send image** / **Send video** / **Send file**. Images are limited to 10 MB; videos and generic files to 100 MB.
-  - Every request requires the token from the URL; requests without a valid token receive `401`.
+  - Every API/media request requires the token from the URL; requests without a valid token receive `401`. Browser requests to `/` or `/index.html` without a valid token show the account/password login page; a successful `POST /login` redirects (`302`) to `/?token=<token>`.
   - Runs in a foreground service with a notification, so it keeps working when the app is in the background. Stop it from the Web Admin screen or the notification.
   - Changes made on either side appear immediately: the webpage polls the phone and the phone refreshes from a local broadcast.
   - **Copying images on the webpage**: browsers only allow writing images to the clipboard from secure contexts; over the local `http://` address the fallback selects the image and copies it (works in Chromium-based browsers), and **Save** always works.
@@ -112,11 +112,12 @@ Unit tests live in `app/src/test/java/com/example/codereader/` (`ClipValidatorTe
 
 The embedded server binds to the phone's Wi-Fi IPv4 address on the first free port from `8080` to `8089`. The full URL (including `?token=<token>`) is shown in the app after starting the service; the token is generated once with `SecureRandom` and stored in the app's private `SharedPreferences`.
 
-Every request must include `?token=<token>`.
+Every API/media request must include `?token=<token>`. The web page entry `GET /` (or `/index.html`) is the exception: without a valid token it serves a login page; `POST /login` with form fields `username` and `password` matching the credentials saved on the phone responds with `302 Found` and `Location: /?token=<token>`. If no account/password has been saved on the phone, the easy entry shows a message instead of a login form. The account and password are stored in the app's private `SharedPreferences` (`web_admin_prefs`).
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/` | Web admin page (HTML/CSS/JS) |
+| `GET` | `/` | Web admin page (HTML/CSS/JS); without a valid token, serves the easy-link login page |
+| `POST` | `/login` | Easy-link login form (`username`, `password`); on success redirects to `/?token=<token>` |
 | `GET` | `/api/clips` | All stored clips, newest first (up to 200); each has `id`, `content`, `source`, `createdAt`, `type` (`text`, `image`, `video` or `file`); images also have `mimeType`, `width`, `height`, `imageUrl`; videos also have `mimeType`, `width`, `height`, `durationMs`, `sizeBytes`, `mediaUrl`; files also have `name`, `mimeType`, `sizeBytes`, `fileUrl` |
 | `POST` | `/api/clips` | Send text from the computer to the phone: `{ "content": "..." }`; stored with `source: "computer"` |
 | `POST` | `/api/clips/image` | Send an image from the computer to the phone: raw image bytes as the request body with `Content-Type: image/*` (max 10 MB); stored with `source: "computer"` |
@@ -274,8 +275,8 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 ## Usage
 
 1. Open Paste Tool on the phone.
-2. Tap the **WiFi icon** in the header (right of the gear) → **Start service**. The screen shows a URL such as `http://192.168.1.20:8080/?token=...`.
-3. On a computer connected to the same Wi-Fi or hotspot, open that URL in a browser.
+2. Set an account and password under **Easy link login** on the Web Admin screen (tap **Save account & password**), then tap **Start service**. The screen shows an easy link such as `http://192.168.1.20:8080/` and the full private URL `http://192.168.1.20:8080/?token=...`.
+3. On a computer connected to the same Wi-Fi or hotspot, type the short easy link in a browser, sign in with that account/password, and the browser redirects to the private token URL (or open the full URL directly if you copied it).
 4. **Computer → phone (text)**: type or paste text into the composer on the webpage and click **Send to phone**. The message appears on the right side of the webpage conversation; on the phone it appears as an incoming bubble on the left — tap **Copy** on it, then paste anywhere on the phone.
 5. **Computer → phone (image)**: paste an image (Ctrl+V) anywhere on the webpage, drag and drop it, or click **Send image**. On the phone it appears as an image bubble; tap the image to view it full screen (pinch or double-tap to zoom, drag to pan), **Copy** to put the image on the phone clipboard, or **Save** to save it to the gallery (`Pictures/PasteTool`).
 6. **Computer → phone (video)**: drag and drop a video onto the webpage, paste it, or click **Send video** (max 100 MB). The webpage shows a video bubble with controls once sent. On the phone it appears as a video card showing duration and size; tap it to play inline in the bubble, tap **Full screen** to open the full-screen player, **Copy** to put it on the phone clipboard, or **Save** to save it to `Movies/PasteTool`.

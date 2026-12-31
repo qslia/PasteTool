@@ -102,7 +102,15 @@
     <string name="web_admin_stop">停止服务</string>
     <string name="web_admin_copy">复制链接</string>
     <string name="web_admin_copied">链接已复制</string>
-    <string name="web_admin_hint">1. 确保电脑和手机连接同一个 Wi-Fi 或手机热点。\n2. 在电脑浏览器中打开上方地址，即可向手机发送文字、图片或视频，也可以复制手机发来的内容。\n3. 地址中的令牌用于保护数据，请勿分享给他人。\n4. 服务会在后台持续运行，使用完毕后请在此页面或通知栏中停止。</string>
+    <string name="web_admin_login_title">简易入口登录</string>
+    <string name="web_admin_login_hint">打开免令牌简易入口时，需要先输入这里设置的账号和密码，然后才会跳转到带令牌的私密链接。必须同时设置账号和密码才能启用简易入口。</string>
+    <string name="web_admin_username_hint">账号</string>
+    <string name="web_admin_password_hint">密码</string>
+    <string name="web_admin_save_login">保存账号和密码</string>
+    <string name="web_admin_login_saved">账号和密码已保存</string>
+    <string name="web_admin_login_required">请同时填写账号和密码</string>
+    <string name="web_admin_easy_url">简易入口（无需输入令牌）：\n%1$s\n在电脑浏览器中打开此地址，输入上面的账号和密码后即可进入下方带令牌的私密链接。</string>
+    <string name="web_admin_hint">1. 确保电脑和手机连接同一个 Wi-Fi 或手机热点。\n2. 在电脑浏览器中输入上方的简易入口地址，并用这里设置的账号和密码登录，登录后会跳转到包含令牌的完整私密链接。\n3. 使用带令牌的私密链接收发消息，请勿分享；知道令牌链接的人可以访问对话。\n4. 服务会在后台持续运行，使用完毕后请在此页面或通知栏中停止。</string>
     <string name="web_admin_notification_title">粘贴工具 Web Admin 运行中</string>
     <string name="web_admin_notification_channel">Web Admin 服务</string>
     <string name="web_admin_notification_starting">正在启动 Web Admin 服务…</string>
