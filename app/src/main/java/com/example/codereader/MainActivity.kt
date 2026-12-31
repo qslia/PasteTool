@@ -23,6 +23,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewConfiguration
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -73,6 +74,7 @@ class MainActivity : BaseActivity() {
     private var renderedStartIndex = 0
     private var readyToLoadEarlier = false
     private var loadingEarlier = false
+    private var skipNextResumeRefresh = false
 
     private val timeFormatToday = SimpleDateFormat("HH:mm", Locale.getDefault())
     private val timeFormatWithDate = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
@@ -174,7 +176,11 @@ class MainActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
-        refreshClips()
+        if (skipNextResumeRefresh) {
+            skipNextResumeRefresh = false
+        } else {
+            refreshClips()
+        }
     }
 
     override fun onStop() {
@@ -269,7 +275,6 @@ class MainActivity : BaseActivity() {
         val videoThumbnail = itemView.findViewById<ImageView>(R.id.messageVideoThumbnail)
         val videoMeta = itemView.findViewById<TextView>(R.id.messageVideoMeta)
         val videoView = itemView.findViewById<VideoView>(R.id.messageVideoView)
-        val fullscreenView = itemView.findViewById<TextView>(R.id.messageVideoFullscreenButton)
         val timeView = itemView.findViewById<TextView>(R.id.messageTimeTextView)
         val copyView = itemView.findViewById<TextView>(R.id.messageCopyButton)
         val saveView = itemView.findViewById<TextView>(R.id.messageSaveButton)
@@ -290,7 +295,6 @@ class MainActivity : BaseActivity() {
         senderView.setTextColor(contentColor)
         senderView.alpha = 0.85f
 
-        fullscreenView.visibility = View.GONE
         if (clip.isVideo) {
             imageView.visibility = View.GONE
             contentView.visibility = View.GONE
@@ -306,14 +310,13 @@ class MainActivity : BaseActivity() {
             } else {
                 getString(R.string.video_meta_format, duration, size)
             }
-            videoContainer.setOnClickListener {
-                toggleInlineVideo(clip, videoContainer, videoView)
-            }
-            fullscreenView.visibility = View.VISIBLE
-            fullscreenView.setOnClickListener {
+            val onVideoClick = { toggleInlineVideo(clip, videoContainer, videoView) }
+            val onVideoDoubleClick = {
                 stopInlineVideo()
                 openVideoPlayer(clip)
             }
+            setOnSingleOrDoubleClickListener(videoContainer, onVideoClick, onVideoDoubleClick)
+            setOnSingleOrDoubleClickListener(videoView, onVideoClick, onVideoDoubleClick)
         } else if (clip.isImage) {
             fileContainer.visibility = View.GONE
             val fileName = clip.fileName
@@ -324,7 +327,11 @@ class MainActivity : BaseActivity() {
                 imageView.maxWidth = maxImageWidth
                 imageView.maxHeight = maxImageHeight
                 imageView.setImageDrawable(null)
-                imageView.setOnClickListener { openImageViewer(clip) }
+                setOnSingleOrDoubleClickListener(
+                    imageView,
+                    onSingleClick = {},
+                    onDoubleClick = { openImageViewer(clip) },
+                )
                 loadMessageImage(fileName, imageView, contentView, contentColor, maxTextWidth)
             } else {
                 imageView.visibility = View.GONE
@@ -402,6 +409,34 @@ class MainActivity : BaseActivity() {
         videoView.setOnLongClickListener(longClick)
         timeView.setOnLongClickListener(longClick)
         return itemView
+    }
+
+    private fun setOnSingleOrDoubleClickListener(
+        view: View,
+        onSingleClick: () -> Unit,
+        onDoubleClick: () -> Unit,
+    ) {
+        var pendingSingleClick: Runnable? = null
+        view.setOnClickListener {
+            val pending = pendingSingleClick
+            if (pending != null) {
+                statusHandler.removeCallbacks(pending)
+                pendingSingleClick = null
+                onDoubleClick()
+            } else {
+                val runnable = Runnable {
+                    pendingSingleClick = null
+                    if (view.isAttachedToWindow) {
+                        onSingleClick()
+                    }
+                }
+                pendingSingleClick = runnable
+                statusHandler.postDelayed(
+                    runnable,
+                    ViewConfiguration.getDoubleTapTimeout().toLong(),
+                )
+            }
+        }
     }
 
     private fun formatMessageTime(epochMillis: Long): String {
@@ -505,8 +540,8 @@ class MainActivity : BaseActivity() {
 
     /**
      * Plays a video directly inside its chat bubble by replacing the preview frame in
-     * place. Only one inline video plays at a time; the bubble's Full screen action
-     * opens [VideoPlayerActivity] instead.
+     * place. Only one inline video plays at a time; double-tapping the bubble opens
+     * [VideoPlayerActivity] instead.
      */
     private fun toggleInlineVideo(clip: Clip, container: FrameLayout, videoView: VideoView) {
         val active = activeVideoView
@@ -532,9 +567,8 @@ class MainActivity : BaseActivity() {
         // so there is no black flash while the player prepares.
         setVideoPreviewStarting(container)
         // No MediaController for inline playback: tapping the video toggles pause/resume
-        // instead of showing a playback bar. Use the Full screen action for controls.
+        // instead of showing a playback bar. Double-tap for the full-screen player.
         videoView.setMediaController(null)
-        videoView.setOnClickListener { toggleVideoPlayback(videoView) }
         videoView.setOnPreparedListener { player ->
             player.isLooping = true
             videoView.start()
@@ -692,6 +726,7 @@ class MainActivity : BaseActivity() {
         val sender = getString(
             if (clip.isFromPhone) R.string.sender_phone else R.string.sender_computer
         )
+        skipNextResumeRefresh = true
         startActivity(
             Intent(this, VideoPlayerActivity::class.java)
                 .putExtra(VideoPlayerActivity.EXTRA_FILE_NAME, fileName)
