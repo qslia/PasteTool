@@ -25,6 +25,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewTreeObserver
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -63,6 +64,8 @@ class MainActivity : BaseActivity() {
     private lateinit var headerTitle: TextView
     private lateinit var messageScrollView: ScrollView
     private lateinit var messageList: LinearLayout
+    private lateinit var composerContainer: LinearLayout
+    private lateinit var showComposerButton: ImageButton
     private lateinit var emptyTextView: TextView
     private lateinit var messageInput: EditText
     private lateinit var sendMessageButton: Button
@@ -76,6 +79,10 @@ class MainActivity : BaseActivity() {
     private var loadingEarlier = false
     private var skipNextResumeRefresh = false
     private var hasRenderedMessages = false
+    private var composerVisible = true
+    private var composerScrollAccumulator = 0
+    private var lastComposerScrollY = 0
+    private var suppressComposerAutoHide = false
 
     private data class ScrollAnchor(val clipId: Long, val offsetPx: Int)
 
@@ -147,6 +154,8 @@ class MainActivity : BaseActivity() {
         headerTitle = findViewById(R.id.headerTitle)
         messageScrollView = findViewById(R.id.messageScrollView)
         messageList = findViewById(R.id.messageList)
+        composerContainer = findViewById(R.id.composerContainer)
+        showComposerButton = findViewById(R.id.showComposerButton)
         emptyTextView = findViewById(R.id.emptyTextView)
         messageInput = findViewById(R.id.messageInput)
         sendMessageButton = findViewById(R.id.sendMessageButton)
@@ -164,10 +173,136 @@ class MainActivity : BaseActivity() {
         settingsButton.setOnClickListener { showSettingsDialog() }
         sendMessageButton.setOnClickListener { sendTypedMessage() }
         plusButton.setOnClickListener { showAddMediaMenu(plusButton) }
-        messageScrollView.setOnScrollChangeListener { _, _, _, _, _ ->
+        showComposerButton.setOnClickListener { showComposer(scrollToBottom = true) }
+        messageScrollView.setOnScrollChangeListener { _, _, scrollY, _, _ ->
             maybeLoadEarlierMessages()
             scheduleVisibleVideoThumbnails()
+            updateComposerForScroll(scrollY)
         }
+        messageScrollView.post { lastComposerScrollY = messageScrollView.scrollY }
+    }
+
+    private fun updateComposerForScroll(scrollY: Int) {
+        if (suppressComposerAutoHide) {
+            lastComposerScrollY = scrollY
+            composerScrollAccumulator = 0
+            return
+        }
+        val contentHeight = messageScrollView.getChildAt(0)?.height ?: 0
+        val maxScroll = maxOf(0, contentHeight - messageScrollView.height)
+        if (maxScroll <= 0) {
+            lastComposerScrollY = scrollY
+            composerScrollAccumulator = 0
+            return
+        }
+        val delta = scrollY - lastComposerScrollY
+        lastComposerScrollY = scrollY
+        if (delta == 0) {
+            return
+        }
+        if ((delta > 0 && composerScrollAccumulator < 0) ||
+            (delta < 0 && composerScrollAccumulator > 0)
+        ) {
+            composerScrollAccumulator = 0
+        }
+        composerScrollAccumulator += delta
+        val density = resources.displayMetrics.density
+        val scrollSlop = (COMPOSER_SCROLL_SLOP_DP * density).toInt()
+        val distanceFromBottom = maxScroll - scrollY
+        if (composerVisible) {
+            val hideDistance = messageScrollView.height
+            if (delta < 0 &&
+                composerScrollAccumulator <= -scrollSlop &&
+                distanceFromBottom > hideDistance
+            ) {
+                hideComposer()
+            }
+        } else {
+            val showDistance = (COMPOSER_SHOW_DISTANCE_DP * density).toInt()
+            if (distanceFromBottom <= showDistance) {
+                showComposer(scrollToBottom = true)
+            }
+        }
+    }
+
+    private fun hideComposer() {
+        if (!composerVisible) {
+            return
+        }
+        composerVisible = false
+        hideKeyboard()
+        messageInput.clearFocus()
+        lastComposerScrollY = messageScrollView.scrollY
+        composerScrollAccumulator = 0
+        composerContainer.animate().cancel()
+        val slideOffset = if (composerContainer.height > 0) {
+            composerContainer.height.toFloat()
+        } else {
+            72f * resources.displayMetrics.density
+        }
+        composerContainer.animate()
+            .translationY(slideOffset)
+            .setDuration(COMPOSER_ANIMATION_MS)
+            .withEndAction {
+                if (!composerVisible) {
+                    composerContainer.visibility = View.GONE
+                    composerContainer.translationY = 0f
+                }
+            }
+            .start()
+        showComposerButton.animate().cancel()
+        showComposerButton.alpha = 0f
+        showComposerButton.visibility = View.VISIBLE
+        showComposerButton.animate()
+            .alpha(1f)
+            .setDuration(COMPOSER_ANIMATION_MS)
+            .start()
+    }
+
+    private fun showComposer(scrollToBottom: Boolean) {
+        val wasHidden = !composerVisible
+        composerVisible = true
+        composerContainer.animate().cancel()
+        showComposerButton.animate().cancel()
+        showComposerButton.visibility = View.GONE
+        composerContainer.visibility = View.VISIBLE
+        if (wasHidden || composerContainer.translationY != 0f) {
+            val slideOffset = if (composerContainer.height > 0) {
+                composerContainer.height.toFloat()
+            } else {
+                72f * resources.displayMetrics.density
+            }
+            composerContainer.translationY = slideOffset
+            composerContainer.animate()
+                .translationY(0f)
+                .setDuration(COMPOSER_ANIMATION_MS)
+                .start()
+        }
+        if (scrollToBottom && wasHidden) {
+            suppressComposerAutoHide = true
+            messageScrollView.post {
+                messageScrollView.post {
+                    val contentHeight = messageScrollView.getChildAt(0)?.height ?: 0
+                    val maxScroll = maxOf(0, contentHeight - messageScrollView.height)
+                    messageScrollView.scrollTo(0, maxScroll)
+                    finishComposerAutoHideSuppression()
+                }
+            }
+        } else {
+            lastComposerScrollY = messageScrollView.scrollY
+            composerScrollAccumulator = 0
+        }
+    }
+
+    private fun finishComposerAutoHideSuppression() {
+        suppressComposerAutoHide = false
+        lastComposerScrollY = messageScrollView.scrollY
+        composerScrollAccumulator = 0
+    }
+
+    private fun hideKeyboard() {
+        val imm = getSystemService(InputMethodManager::class.java) ?: return
+        imm.hideSoftInputFromWindow(messageInput.windowToken, 0)
     }
 
     override fun onStart() {
@@ -264,6 +399,7 @@ class MainActivity : BaseActivity() {
         emptyTextView.visibility = if (isEmpty) View.VISIBLE else View.GONE
         if (isEmpty) {
             renderedStartIndex = 0
+            showComposer(scrollToBottom = false)
             return
         }
         val defaultStart = maxOf(0, clips.size - INITIAL_MESSAGE_BATCH)
@@ -282,6 +418,7 @@ class MainActivity : BaseActivity() {
         }
         val anchorViewIndex = if (anchorIndex >= 0) anchorIndex - renderedStartIndex else -1
         messageScrollView.post {
+            suppressComposerAutoHide = true
             if (anchor != null && anchorViewIndex in 0 until messageList.childCount) {
                 val anchorView = messageList.getChildAt(anchorViewIndex)
                 val listTop = messageList.top + ((messageList.parent as? View)?.top ?: 0)
@@ -291,6 +428,7 @@ class MainActivity : BaseActivity() {
                 messageScrollView.fullScroll(View.FOCUS_DOWN)
             }
             messageScrollView.post {
+                finishComposerAutoHideSuppression()
                 readyToLoadEarlier = true
                 scheduleVisibleVideoThumbnails()
             }
@@ -329,9 +467,11 @@ class MainActivity : BaseActivity() {
                     observer.removeOnPreDrawListener(this)
                     val delta = messageList.height - oldHeight
                     if (delta > 0) {
+                        suppressComposerAutoHide = true
                         messageScrollView.scrollBy(0, delta)
                     }
                     messageScrollView.post {
+                        finishComposerAutoHideSuppression()
                         loadingEarlier = false
                         maybeLoadEarlierMessages()
                         scheduleVisibleVideoThumbnails()
@@ -565,6 +705,7 @@ class MainActivity : BaseActivity() {
         if (isEmpty) {
             renderedStartIndex = 0
             readyToLoadEarlier = false
+            showComposer(scrollToBottom = false)
             return
         }
         if (renderedStartIndex >= allClips.size) {
@@ -1561,5 +1702,8 @@ class MainActivity : BaseActivity() {
         private const val INITIAL_MESSAGE_BATCH = 20
         private const val LOAD_EARLIER_BATCH = 20
         private const val LOAD_EARLIER_THRESHOLD_DP = 200f
+        private const val COMPOSER_SCROLL_SLOP_DP = 24f
+        private const val COMPOSER_SHOW_DISTANCE_DP = 96f
+        private const val COMPOSER_ANIMATION_MS = 180L
     }
 }

@@ -48,6 +48,7 @@
     <string name="message_input_hint">Type a message…</string>
     <string name="send">Send</string>
     <string name="plus_button">+</string>
+    <string name="show_input">Show input</string>
     <string name="more_options">Add image, video or file</string>
     <string name="pick_image">Pick image</string>
     <string name="pick_video">Pick video</string>

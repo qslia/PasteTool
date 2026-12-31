@@ -48,6 +48,7 @@
     <string name="message_input_hint">输入消息…</string>
     <string name="send">发送</string>
     <string name="plus_button">+</string>
+    <string name="show_input">显示输入框</string>
     <string name="more_options">添加图片、视频或文件</string>
     <string name="pick_image">选择图片</string>
     <string name="pick_video">选择视频</string>
