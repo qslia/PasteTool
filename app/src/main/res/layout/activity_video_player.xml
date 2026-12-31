@@ -5,8 +5,8 @@
     android:layout_height="match_parent"
     android:background="#FF000000">
 
-    <VideoView
-        android:id="@+id/videoView"
+    <com.example.codereader.ZoomTextureView
+        android:id="@+id/videoPlayerTexture"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_gravity="center" />

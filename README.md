@@ -45,7 +45,7 @@ Hand-drawn vector wireframes of the two sides (not screenshots):
   - **Videos**: stored privately in the app, shown as a thumbnail preview in the chat (first key frame extracted with `MediaMetadataRetriever`, cached as a JPEG next to the video, centered play badge, duration and file size pill), and removed from storage (along with its cached thumbnail) when the message is deleted. Maximum video size is 4 GB; videos are validated with `MediaMetadataRetriever` (playable MP4/MOV/WebM/MKV/3GP/AVI depending on the phone's codecs) when sent or received.
   - **Full-screen image viewer**: tap any image bubble to open it full screen (dark background, sender shown in the top bar). Pinch to zoom, single-tap inside the viewer to toggle between fit and 2.5× zoom, drag to pan, Back or the arrow to close. The screen stays on while viewing.
   - **Inline video playback**: tap a video preview in a bubble to play it right there — the inline player replaces the thumbnail/play badge/meta in place (same size and position) with **no playback bar/controls overlay**; the video loops continuously until you tap it again to pause or resume. To avoid a black flash, the thumbnail stays on top while the player prepares and is only swapped away when the first video frame is rendered (`MEDIA_INFO_VIDEO_RENDERING_START`, with a short fallback timer). Only one inline video plays at a time, it pauses when the app goes to the background, and playback errors restore the preview and show a message.
-  - **Full-screen video player**: double-tap a video bubble to open `VideoPlayerActivity` with playback controls; the video loops continuously, playback position is kept across rotation/pause, and the screen stays on while playing.
+  - **Full-screen video player**: double-tap a video bubble to open `VideoPlayerActivity` with playback controls; pinch to zoom and drag to pan while playback keeps running, the video loops continuously, playback position is kept across rotation/pause, and the screen stays on while playing.
   - Auto-scrolls to the newest message; timestamps shown as `HH:mm` today, `MM-dd HH:mm` for older messages; line breaks and indentation are preserved.
   - Keyboard-aware layout (composer stays above the soft keyboard).
 - **Web Admin over Wi-Fi** (computer browser):
@@ -73,7 +73,7 @@ Hand-drawn vector wireframes of the two sides (not screenshots):
 | --- | --- |
 | `MainActivity` | Paste Tool chat: text/image/video/file bubbles, Copy/Save on received messages, composer with Send and + (Pick image / Pick video / Pick file); header WiFi icon opens Web Admin, gear opens Settings |
 | `ImageViewerActivity` / `ZoomImageView` | Full-screen image viewer with pinch/single-tap zoom and drag-to-pan |
-| `VideoPlayerActivity` | Full-screen video player with playback controls |
+| `VideoPlayerActivity` / `ZoomTextureView` | Full-screen video player with playback controls, pinch-zoom and drag-to-pan |
 | `WebAdminActivity` | Start/stop the local web admin server and show/copy its URL |
 
 ## Project Structure
@@ -86,6 +86,7 @@ app/src/main/
 │   ├── ImageViewerActivity.kt       # Full-screen image viewer
 │   ├── ZoomImageView.kt             # Pinch/single-tap zoom and pan image view
 │   ├── VideoPlayerActivity.kt       # Full-screen video player
+│   ├── ZoomTextureView.kt           # Pinch-zoom and pan texture view for full-screen video
 │   ├── Clip.kt                      # Clip model (text/image/video/file), clipboard text validation
 │   ├── ClipDbHelper.kt              # SQLite schema and queries for clips
 │   ├── ClipMedia.kt                 # Stores/validates/decodes shared images, videos and files in filesDir/media
