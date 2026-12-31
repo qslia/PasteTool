@@ -38,7 +38,6 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
-import androidx.core.content.FileProvider
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -278,6 +277,7 @@ class MainActivity : BaseActivity() {
         val timeView = itemView.findViewById<TextView>(R.id.messageTimeTextView)
         val copyView = itemView.findViewById<TextView>(R.id.messageCopyButton)
         val saveView = itemView.findViewById<TextView>(R.id.messageSaveButton)
+        val deleteView = itemView.findViewById<TextView>(R.id.messageDeleteButton)
 
         val fromPhone = clip.isFromPhone
         row.gravity = if (fromPhone) Gravity.END else Gravity.START
@@ -376,38 +376,21 @@ class MainActivity : BaseActivity() {
         timeView.setTextColor(contentColor)
         timeView.alpha = 0.72f
 
-        if (fromPhone) {
+        val isMedia = clip.isImage || clip.isVideo || clip.isFile
+        if (fromPhone || isMedia) {
             copyView.visibility = View.GONE
         } else {
             copyView.visibility = View.VISIBLE
-            copyView.setOnClickListener {
-                if (clip.isImage || clip.isVideo || clip.isFile) {
-                    copyMediaToPhoneClipboard(clip)
-                } else {
-                    copyToPhoneClipboard(clip.content)
-                }
-            }
+            copyView.setOnClickListener { copyToPhoneClipboard(clip.content) }
         }
-        if (!fromPhone && (clip.isImage || clip.isVideo || clip.isFile)) {
+        if (!fromPhone && isMedia) {
             saveView.visibility = View.VISIBLE
             saveView.setOnClickListener { saveMediaToGallery(clip) }
         } else {
             saveView.visibility = View.GONE
         }
-
-        // Long-press any part of the message to show the Delete action.
-        val longClick = View.OnLongClickListener { anchor ->
-            showMessageContextMenu(anchor, clip)
-            true
-        }
-        bubble.setOnLongClickListener(longClick)
-        senderView.setOnLongClickListener(longClick)
-        contentView.setOnLongClickListener(longClick)
-        imageView.setOnLongClickListener(longClick)
-        fileContainer.setOnLongClickListener(longClick)
-        videoContainer.setOnLongClickListener(longClick)
-        videoView.setOnLongClickListener(longClick)
-        timeView.setOnLongClickListener(longClick)
+        deleteView.visibility = View.VISIBLE
+        deleteView.setOnClickListener { deleteMessage(clip) }
         return itemView
     }
 
@@ -460,20 +443,6 @@ class MainActivity : BaseActivity() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             Toast.makeText(this, R.string.copied_to_phone, Toast.LENGTH_SHORT).show()
         }
-    }
-
-    private fun showMessageContextMenu(anchor: View, clip: Clip) {
-        val popup = PopupMenu(this, anchor)
-        popup.menu.add(0, MENU_DELETE_MESSAGE, 0, R.string.delete_message)
-        popup.setOnMenuItemClickListener { item ->
-            if (item.itemId == MENU_DELETE_MESSAGE) {
-                deleteMessage(clip)
-                true
-            } else {
-                false
-            }
-        }
-        popup.show()
     }
 
     private fun deleteMessage(clip: Clip) {
@@ -1050,52 +1019,6 @@ class MainActivity : BaseActivity() {
         return true
     }
 
-    private fun copyMediaToPhoneClipboard(clip: Clip) {
-        val isVideo = clip.isVideo
-        val isFile = clip.isFile
-        val unavailableRes = when {
-            isVideo -> R.string.video_unavailable
-            isFile -> R.string.file_unavailable
-            else -> R.string.image_unavailable
-        }
-        val fileName = clip.fileName
-        if (fileName.isNullOrEmpty()) {
-            Toast.makeText(this, unavailableRes, Toast.LENGTH_SHORT).show()
-            return
-        }
-        val file = ClipMedia.fileFor(this, fileName)
-        if (!file.exists()) {
-            Toast.makeText(this, unavailableRes, Toast.LENGTH_SHORT).show()
-            return
-        }
-        val clipboard = getSystemService(ClipboardManager::class.java)
-        if (clipboard == null) {
-            Toast.makeText(this, R.string.clipboard_unavailable, Toast.LENGTH_SHORT).show()
-            return
-        }
-        try {
-            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-            clipboard.setPrimaryClip(
-                ClipData.newUri(contentResolver, getString(R.string.app_name), uri)
-            )
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                val copiedRes = when {
-                    isVideo -> R.string.copied_video_to_phone
-                    isFile -> R.string.copied_file_to_phone
-                    else -> R.string.copied_image_to_phone
-                }
-                Toast.makeText(this, copiedRes, Toast.LENGTH_SHORT).show()
-            }
-        } catch (e: Exception) {
-            val failedRes = when {
-                isVideo -> R.string.video_copy_failed
-                isFile -> R.string.file_copy_failed
-                else -> R.string.image_copy_failed
-            }
-            Toast.makeText(this, failedRes, Toast.LENGTH_SHORT).show()
-        }
-    }
-
     private fun sendImageUri(uri: Uri) {
         val (bytes, error) = readClipboardImageBytes(uri)
         if (bytes == null) {
@@ -1465,7 +1388,6 @@ class MainActivity : BaseActivity() {
         private const val MENU_PICK_IMAGE = 1
         private const val MENU_PICK_VIDEO = 2
         private const val MENU_PICK_FILE = 3
-        private const val MENU_DELETE_MESSAGE = 4
         private const val VIDEO_REVEAL_FALLBACK_MS = 300L
         private const val INITIAL_MESSAGE_BATCH = 20
         private const val LOAD_EARLIER_BATCH = 20
