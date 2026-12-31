@@ -35,6 +35,7 @@
 
 ## 功能
 
+- **应用锁**：应用启动时以及从后台返回时，会先要求通过手机的生物识别或锁屏凭据（指纹、面容、PIN、图案或密码）验证，之后才会显示消息和文件。手机需要先设置锁屏；应用不会另外保存密码。
 - **手机端对话**：
   - 聊天气泡显示发送方名称（**手机** 或 **电脑**）：本机发送的消息在右侧（强调色）；电脑发来的消息在左侧。文字气泡有 **复制** 操作；收到的图片/视频/文件气泡有 **复制**（通过 `FileProvider` URI 将文件放入手机剪贴板）和 **保存**（图片写入 `Pictures/PasteTool`，视频写入 `Movies/PasteTool`，通用文件写入 `Downloads/PasteTool`）。Android 10 及以上使用 `MediaStore` 保存，无需权限；Android 7–9 会请求存储权限。保存的图片/视频文件名为 `paste_YYYYMMDD_HHmmss.<ext>`；通用文件保留原始文件名（旧版存储重名时追加时间戳后缀）。
   - **底部输入框**：输入消息并点击 **发送**；点击 **发送** 右侧的 **+** 按钮打开菜单，包含 **选择图片**、**选择视频** 和 **选择文件**（系统选择器）。选中的图片、视频和文件会立即发送到电脑。
@@ -78,7 +79,7 @@
 ```text
 app/src/main/
 ├── java/com/example/codereader/
-│   ├── BaseActivity.kt              # 为所有 Activity 应用保存的语言和字体大小
+│   ├── BaseActivity.kt              # 应用语言/字体设置，并负责生物识别/锁屏凭据应用锁
 │   ├── MainActivity.kt              # 粘贴工具聊天界面：气泡、输入框、剪贴板操作
 │   ├── ImageViewerActivity.kt       # 全屏图片查看器
 │   ├── ZoomImageView.kt             # 支持双指/双击缩放和平移的图片视图
@@ -196,6 +197,7 @@ app/src/main/
 - SQLite（`SQLiteOpenHelper`）
 - AppCompat + Material Components
 - ConstraintLayout
+- AndroidX `BiometricPrompt`（`androidx.biometric`），使用生物识别或设备锁屏凭据实现应用锁
 - AndroidX `FileProvider`（将保存的图片/视频/文件共享到手机剪贴板）
 - `VideoView` + `MediaController` 播放视频；`MediaMetadataRetriever` 读取视频信息
 - NanoHTTPD（内嵌本地 Web 服务，支持媒体 HTTP Range 请求）

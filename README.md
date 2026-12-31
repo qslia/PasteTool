@@ -35,6 +35,7 @@ Hand-drawn vector wireframes of the two sides (not screenshots):
 
 ## Features
 
+- **App lock**: on launch and after returning from the background, Paste Tool asks for the phone's biometric or device credential (fingerprint, face, PIN, pattern or password) before showing any messages or files. The phone must have a screen lock set; no separate app password is stored.
 - **Conversation on the phone**:
   - Chat bubbles show the sender name (**Phone** or **Computer**): messages sent from this phone are on the right (accent color); messages sent from the computer are on the left. Text bubbles have a **Copy** action; received image/video/file bubbles have **Copy** (puts the file on the phone clipboard through a `FileProvider` URI) and **Save** (writes images to `Pictures/PasteTool`, videos to `Movies/PasteTool` and generic files to `Downloads/PasteTool`). On Android 10+ saving uses `MediaStore` with no permission; on Android 7–9 it asks for storage permission. Saved image/video files are named `paste_YYYYMMDD_HHmmss.<ext>`; generic files keep their original name (with a timestamp suffix if a duplicate exists on legacy storage).
   - **Composer at the bottom**: type a message and tap **Send**; tap the **+** button to the right of **Send** to open a menu with **Pick image**, **Pick video** and **Pick file** (system picker). Images, videos and files chosen there are sent to the computer immediately.
@@ -78,7 +79,7 @@ Hand-drawn vector wireframes of the two sides (not screenshots):
 ```text
 app/src/main/
 ├── java/com/example/codereader/
-│   ├── BaseActivity.kt              # Applies the saved font size to all activities
+│   ├── BaseActivity.kt              # Applies language/font settings and the biometric/device-credential app lock
 │   ├── MainActivity.kt              # Paste Tool chat UI: bubbles, composer, clipboard actions
 │   ├── ImageViewerActivity.kt       # Full-screen image viewer
 │   ├── ZoomImageView.kt             # Pinch/double-tap zoom and pan image view
@@ -196,6 +197,7 @@ Behavior and errors:
 - SQLite via `SQLiteOpenHelper`
 - AppCompat + Material Components
 - ConstraintLayout
+- AndroidX `BiometricPrompt` (`androidx.biometric`) for the app lock using biometric or device credential
 - AndroidX `FileProvider` (shares stored images/videos/files with the phone clipboard)
 - `VideoView` + `MediaController` for video playback; `MediaMetadataRetriever` for video metadata
 - NanoHTTPD (embedded local web server, with HTTP Range support for media)

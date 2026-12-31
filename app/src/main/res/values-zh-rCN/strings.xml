@@ -32,6 +32,12 @@
     <string name="cancel">取消</string>
     <string name="navigate_back">返回</string>
 
+    <string name="app_lock_title">解锁粘贴工具</string>
+    <string name="app_lock_message">请使用手机的锁屏验证（指纹、面容、PIN、图案或密码）继续。</string>
+    <string name="app_lock_unlock">解锁</string>
+    <string name="app_lock_prompt_subtitle">验证手机锁屏</string>
+    <string name="app_lock_no_credentials">请先在手机上设置锁屏密码/图案/指纹，然后点击解锁。</string>
+
     <string name="message_input_hint">输入消息…</string>
     <string name="send">发送</string>
     <string name="plus_button">+</string>
