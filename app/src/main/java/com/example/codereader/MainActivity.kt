@@ -1246,10 +1246,14 @@ class MainActivity : BaseActivity() {
                 ?.labelRes
                 ?: R.string.language_english
         )
+        val appLockLabel = getString(
+            if (AppLockManager.isEnabled(this)) R.string.app_lock_on else R.string.app_lock_off
+        )
         val items = arrayOf(
             getString(R.string.settings_theme, themeLabel),
             getString(R.string.settings_font_size, fontLabel),
             getString(R.string.settings_language, languageLabel),
+            getString(R.string.settings_app_lock, appLockLabel),
             getString(R.string.settings_help),
         )
         MaterialAlertDialogBuilder(this)
@@ -1260,7 +1264,33 @@ class MainActivity : BaseActivity() {
                     0 -> showThemeDialog()
                     1 -> showFontSizeDialog()
                     2 -> showLanguageDialog()
-                    3 -> showHelpDialog()
+                    3 -> showAppLockDialog()
+                    4 -> showHelpDialog()
+                }
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
+    }
+
+    private fun showAppLockDialog() {
+        val labels = arrayOf(
+            getString(R.string.app_lock_on),
+            getString(R.string.app_lock_off),
+        )
+        val current = if (AppLockManager.isEnabled(this)) 0 else 1
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.app_lock_dialog_title)
+            .setSingleChoiceItems(labels, current) { dialog, which ->
+                dialog.dismiss()
+                val enabled = which == 0
+                if (enabled != AppLockManager.isEnabled(this)) {
+                    AppLockManager.setEnabled(this, enabled)
+                    val messageRes = if (enabled) {
+                        R.string.app_lock_enabled_next_launch
+                    } else {
+                        R.string.app_lock_disabled
+                    }
+                    Toast.makeText(this, messageRes, Toast.LENGTH_SHORT).show()
                 }
             }
             .setNegativeButton(R.string.cancel, null)

@@ -22,6 +22,7 @@
     <string name="settings_theme">Theme: %1$s</string>
     <string name="settings_font_size">Font size: %1$s</string>
     <string name="settings_language">Language: %1$s</string>
+    <string name="settings_app_lock">App lock: %1$s</string>
     <string name="settings_help">Help &amp; instructions</string>
     <string name="language">Language</string>
     <string name="language_dialog_title">Choose language</string>
@@ -38,6 +39,11 @@
     <string name="app_lock_unlock">Unlock</string>
     <string name="app_lock_prompt_subtitle">Verify your screen lock</string>
     <string name="app_lock_no_credentials">Set a screen lock on your phone first, then tap Unlock.</string>
+    <string name="app_lock_on">On</string>
+    <string name="app_lock_off">Off</string>
+    <string name="app_lock_dialog_title">Require screen lock on launch</string>
+    <string name="app_lock_enabled_next_launch">App lock will be required on the next launch</string>
+    <string name="app_lock_disabled">App lock turned off</string>
 
     <string name="message_input_hint">Type a message…</string>
     <string name="send">Send</string>

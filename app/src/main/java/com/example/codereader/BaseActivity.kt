@@ -64,10 +64,15 @@ abstract class BaseActivity : AppCompatActivity() {
         super.onStart()
         startedActivityCount++
         backgroundLockHandler.removeCallbacks(backgroundLockRunnable)
-        if (!unlockedInProcess) {
+        if (!AppLockManager.isEnabled(this)) {
+            unlockedInProcess = true
+            hideLockOverlay()
+        } else if (!unlockedInProcess) {
             showLockOverlay()
             window.decorView.post {
-                if (!unlockedInProcess && !authenticating && !isFinishing && !isDestroyed) {
+                if (!unlockedInProcess && !authenticating && !isFinishing && !isDestroyed &&
+                    AppLockManager.isEnabled(this@BaseActivity)
+                ) {
                     promptUnlock()
                 }
             }

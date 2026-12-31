@@ -22,6 +22,7 @@
     <string name="settings_theme">主题：%1$s</string>
     <string name="settings_font_size">字体大小：%1$s</string>
     <string name="settings_language">语言：%1$s</string>
+    <string name="settings_app_lock">应用锁：%1$s</string>
     <string name="settings_help">帮助与说明</string>
     <string name="language">语言</string>
     <string name="language_dialog_title">选择语言</string>
@@ -38,6 +39,11 @@
     <string name="app_lock_unlock">解锁</string>
     <string name="app_lock_prompt_subtitle">验证手机锁屏</string>
     <string name="app_lock_no_credentials">请先在手机上设置锁屏密码/图案/指纹，然后点击解锁。</string>
+    <string name="app_lock_on">开启</string>
+    <string name="app_lock_off">关闭</string>
+    <string name="app_lock_dialog_title">启动时需要验证锁屏</string>
+    <string name="app_lock_enabled_next_launch">下次启动应用时需要验证锁屏</string>
+    <string name="app_lock_disabled">应用锁已关闭</string>
 
     <string name="message_input_hint">输入消息…</string>
     <string name="send">发送</string>
