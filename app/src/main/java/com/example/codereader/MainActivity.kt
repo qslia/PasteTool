@@ -52,9 +52,9 @@ import java.util.concurrent.Executors
  * Paste Tool as a chat-style clipboard bridge between the phone and a computer on the
  * same Wi-Fi network.
  *
- * Messages in the conversation are clips. Messages sent from this phone appear on the
- * right; messages sent from the computer webpage appear on the left with a Copy action
- * that puts them on the phone clipboard. The composer can send typed text or the current
+ * Messages in the conversation are clips. Messages sent from the computer webpage appear
+ * on the right with a Copy action that puts them on the phone clipboard; messages sent
+ * from this phone appear on the left. The composer can send typed text or the current
  * phone clipboard.
  */
 class MainActivity : BaseActivity() {
@@ -75,6 +75,9 @@ class MainActivity : BaseActivity() {
     private var readyToLoadEarlier = false
     private var loadingEarlier = false
     private var skipNextResumeRefresh = false
+    private var hasRenderedMessages = false
+
+    private data class ScrollAnchor(val clipId: Long, val offsetPx: Int)
 
     private val timeFormatToday = SimpleDateFormat("HH:mm", Locale.getDefault())
     private val timeFormatWithDate = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
@@ -173,8 +176,10 @@ class MainActivity : BaseActivity() {
         super.onResume()
         if (skipNextResumeRefresh) {
             skipNextResumeRefresh = false
-        } else {
+        } else if (!hasRenderedMessages) {
             refreshClips()
+        } else {
+            refreshClipsPreservingScroll()
         }
     }
 
@@ -206,11 +211,40 @@ class MainActivity : BaseActivity() {
         renderMessages(clips)
     }
 
-    private fun renderMessages(clips: List<Clip>) {
+    private fun refreshClipsPreservingScroll() {
+        val clips = dbHelper.getAllClips().sortedBy { it.id }
+        if (clips == allClips) {
+            return
+        }
+        renderMessages(clips, captureScrollAnchor())
+    }
+
+    private fun captureScrollAnchor(): ScrollAnchor? {
+        if (allClips.isEmpty() || messageList.childCount == 0) {
+            return null
+        }
+        val scrollY = messageScrollView.scrollY
+        val listTop = messageList.top + ((messageList.parent as? View)?.top ?: 0)
+        for (i in 0 until messageList.childCount) {
+            val child = messageList.getChildAt(i)
+            val clipIndex = renderedStartIndex + i
+            if (clipIndex !in allClips.indices) {
+                continue
+            }
+            val top = listTop + child.top
+            if (top + child.height > scrollY) {
+                return ScrollAnchor(allClips[clipIndex].id, top - scrollY)
+            }
+        }
+        return null
+    }
+
+    private fun renderMessages(clips: List<Clip>, anchor: ScrollAnchor? = null) {
         stopInlineVideo()
         messageList.removeAllViews()
         readyToLoadEarlier = false
         loadingEarlier = false
+        hasRenderedMessages = true
         allClips = clips
         val isEmpty = clips.isEmpty()
         headerTitle.text = if (isEmpty) {
@@ -223,12 +257,30 @@ class MainActivity : BaseActivity() {
             renderedStartIndex = 0
             return
         }
-        renderedStartIndex = maxOf(0, clips.size - INITIAL_MESSAGE_BATCH)
+        val defaultStart = maxOf(0, clips.size - INITIAL_MESSAGE_BATCH)
+        val anchorIndex = if (anchor != null) {
+            clips.indexOfFirst { it.id == anchor.clipId }
+        } else {
+            -1
+        }
+        renderedStartIndex = if (anchorIndex >= 0) {
+            minOf(defaultStart, anchorIndex)
+        } else {
+            defaultStart
+        }
         for (index in renderedStartIndex until clips.size) {
             messageList.addView(createMessageView(clips[index]))
         }
+        val anchorViewIndex = if (anchorIndex >= 0) anchorIndex - renderedStartIndex else -1
         messageScrollView.post {
-            messageScrollView.fullScroll(View.FOCUS_DOWN)
+            if (anchor != null && anchorViewIndex in 0 until messageList.childCount) {
+                val anchorView = messageList.getChildAt(anchorViewIndex)
+                val listTop = messageList.top + ((messageList.parent as? View)?.top ?: 0)
+                val targetY = (listTop + anchorView.top - anchor.offsetPx).coerceAtLeast(0)
+                messageScrollView.scrollTo(0, targetY)
+            } else {
+                messageScrollView.fullScroll(View.FOCUS_DOWN)
+            }
             messageScrollView.post { readyToLoadEarlier = true }
         }
     }
@@ -302,7 +354,7 @@ class MainActivity : BaseActivity() {
         val deleteView = itemView.findViewById<TextView>(R.id.messageDeleteButton)
 
         val fromPhone = clip.isFromPhone
-        row.gravity = if (fromPhone) Gravity.END else Gravity.START
+        row.gravity = if (fromPhone) Gravity.START else Gravity.END
         bubble.setBackgroundResource(
             if (fromPhone) R.drawable.bg_bubble_phone else R.drawable.bg_bubble_computer
         )
