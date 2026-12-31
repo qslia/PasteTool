@@ -259,7 +259,7 @@ class ClipDbHelper(context: Context) :
     companion object {
         private const val DB_NAME = "paste_tool.db"
         private const val DB_VERSION = 4
-        private const val MAX_CLIPS_RETURNED = 200
+        private const val MAX_CLIPS_RETURNED = 1000
 
         const val TABLE_CLIPS = "clips"
         const val COLUMN_ID = "id"

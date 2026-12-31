@@ -119,7 +119,7 @@ app/src/main/
 | --- | --- | --- |
 | `GET` | `/` | 网页管理页面（HTML/CSS/JS）；没有有效令牌时显示简易入口登录页 |
 | `POST` | `/login` | 简易入口登录表单（`username`、`password`）；成功后跳转到 `/?token=<token>` |
-| `GET` | `/api/clips` | 所有已保存消息，最新在前（最多 200 条）；每条包含 `id`、`content`、`source`、`createdAt`、`type`（`text`、`image`、`video` 或 `file`）；图片还包含 `mimeType`、`width`、`height`、`imageUrl`；视频还包含 `mimeType`、`width`、`height`、`durationMs`、`sizeBytes`、`mediaUrl`；文件还包含 `name`、`mimeType`、`sizeBytes`、`fileUrl` |
+| `GET` | `/api/clips` | 所有已保存消息，最新在前（最多 1000 条）；每条包含 `id`、`content`、`source`、`createdAt`、`type`（`text`、`image`、`video` 或 `file`）；图片还包含 `mimeType`、`width`、`height`、`imageUrl`；视频还包含 `mimeType`、`width`、`height`、`durationMs`、`sizeBytes`、`mediaUrl`；文件还包含 `name`、`mimeType`、`sizeBytes`、`fileUrl` |
 | `POST` | `/api/clips` | 从电脑向手机发送文字：`{ "content": "..." }`；以 `source: "computer"` 保存 |
 | `POST` | `/api/clips/image` | 从电脑向手机发送图片：请求体为原始图片字节，`Content-Type: image/*`（最大 10 MB）；以 `source: "computer"` 保存 |
 | `POST` | `/api/clips/video` | 从电脑向手机发送视频：请求体为原始视频字节，`Content-Type: video/*`（最大 100 MB，流式写入磁盘）；以 `source: "computer"` 保存 |

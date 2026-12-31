@@ -119,7 +119,7 @@ Every API/media request must include `?token=<token>`. The web page entry `GET /
 | --- | --- | --- |
 | `GET` | `/` | Web admin page (HTML/CSS/JS); without a valid token, serves the easy-link login page |
 | `POST` | `/login` | Easy-link login form (`username`, `password`); on success redirects to `/?token=<token>` |
-| `GET` | `/api/clips` | All stored clips, newest first (up to 200); each has `id`, `content`, `source`, `createdAt`, `type` (`text`, `image`, `video` or `file`); images also have `mimeType`, `width`, `height`, `imageUrl`; videos also have `mimeType`, `width`, `height`, `durationMs`, `sizeBytes`, `mediaUrl`; files also have `name`, `mimeType`, `sizeBytes`, `fileUrl` |
+| `GET` | `/api/clips` | All stored clips, newest first (up to 1000); each has `id`, `content`, `source`, `createdAt`, `type` (`text`, `image`, `video` or `file`); images also have `mimeType`, `width`, `height`, `imageUrl`; videos also have `mimeType`, `width`, `height`, `durationMs`, `sizeBytes`, `mediaUrl`; files also have `name`, `mimeType`, `sizeBytes`, `fileUrl` |
 | `POST` | `/api/clips` | Send text from the computer to the phone: `{ "content": "..." }`; stored with `source: "computer"` |
 | `POST` | `/api/clips/image` | Send an image from the computer to the phone: raw image bytes as the request body with `Content-Type: image/*` (max 10 MB); stored with `source: "computer"` |
 | `POST` | `/api/clips/video` | Send a video from the computer to the phone: raw video bytes as the request body with `Content-Type: video/*` (max 100 MB, streamed to disk); stored with `source: "computer"` |
