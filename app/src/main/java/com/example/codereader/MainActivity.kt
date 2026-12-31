@@ -69,6 +69,10 @@ class MainActivity : BaseActivity() {
     private var activeVideoView: VideoView? = null
     private var activeVideoContainer: FrameLayout? = null
     private var pendingVideoReveal: Runnable? = null
+    private var allClips: List<Clip> = emptyList()
+    private var renderedStartIndex = 0
+    private var readyToLoadEarlier = false
+    private var loadingEarlier = false
 
     private val timeFormatToday = SimpleDateFormat("HH:mm", Locale.getDefault())
     private val timeFormatWithDate = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
@@ -148,8 +152,14 @@ class MainActivity : BaseActivity() {
         settingsButton.setOnClickListener { showSettingsDialog() }
         sendMessageButton.setOnClickListener { sendTypedMessage() }
         plusButton.setOnClickListener { showAddMediaMenu(plusButton) }
-
-        refreshClips()
+        messageScrollView.setOnScrollChangeListener { _, _, scrollY, _, _ ->
+            val threshold = (80 * resources.displayMetrics.density).toInt()
+            if (readyToLoadEarlier && !loadingEarlier &&
+                scrollY <= threshold && renderedStartIndex > 0
+            ) {
+                loadEarlierMessages()
+            }
+        }
     }
 
     override fun onStart() {
@@ -198,6 +208,9 @@ class MainActivity : BaseActivity() {
     private fun renderMessages(clips: List<Clip>) {
         stopInlineVideo()
         messageList.removeAllViews()
+        readyToLoadEarlier = false
+        loadingEarlier = false
+        allClips = clips
         val isEmpty = clips.isEmpty()
         headerTitle.text = if (isEmpty) {
             getString(R.string.app_name)
@@ -206,164 +219,189 @@ class MainActivity : BaseActivity() {
         }
         emptyTextView.visibility = if (isEmpty) View.VISIBLE else View.GONE
         if (isEmpty) {
+            renderedStartIndex = 0
             return
         }
+        renderedStartIndex = maxOf(0, clips.size - INITIAL_MESSAGE_BATCH)
+        for (index in renderedStartIndex until clips.size) {
+            messageList.addView(createMessageView(clips[index]))
+        }
+        messageScrollView.post {
+            messageScrollView.fullScroll(View.FOCUS_DOWN)
+            messageScrollView.post { readyToLoadEarlier = true }
+        }
+    }
 
+    private fun loadEarlierMessages() {
+        if (loadingEarlier || renderedStartIndex <= 0) {
+            return
+        }
+        loadingEarlier = true
+        val newStart = maxOf(0, renderedStartIndex - LOAD_EARLIER_BATCH)
+        val oldHeight = messageList.height
+        for (index in renderedStartIndex - 1 downTo newStart) {
+            val itemView = createMessageView(allClips[index])
+            messageList.addView(itemView, 0)
+        }
+        renderedStartIndex = newStart
+        messageScrollView.post {
+            messageScrollView.scrollBy(0, messageList.height - oldHeight)
+            messageScrollView.post { loadingEarlier = false }
+        }
+    }
+
+    private fun createMessageView(clip: Clip): View {
         val maxTextWidth = (resources.displayMetrics.widthPixels * 0.62f).toInt()
         val maxImageWidth = (resources.displayMetrics.widthPixels * 0.68f).toInt()
         val maxImageHeight = (resources.displayMetrics.heightPixels * 0.45f).toInt()
         val inflater = LayoutInflater.from(this)
-        clips.forEach { clip ->
-            val itemView = inflater.inflate(R.layout.item_message, messageList, false)
-            val row = itemView.findViewById<LinearLayout>(R.id.messageRow)
-            val bubble = itemView.findViewById<LinearLayout>(R.id.messageBubble)
-            val senderView = itemView.findViewById<TextView>(R.id.messageSenderTextView)
-            val imageView = itemView.findViewById<ImageView>(R.id.messageImageView)
-            val contentView = itemView.findViewById<TextView>(R.id.messageContentTextView)
-            val fileContainer = itemView.findViewById<LinearLayout>(R.id.messageFileContainer)
-            val fileBadge = itemView.findViewById<TextView>(R.id.messageFileBadge)
-            val fileNameView = itemView.findViewById<TextView>(R.id.messageFileNameTextView)
-            val fileMetaView = itemView.findViewById<TextView>(R.id.messageFileMetaTextView)
-            val videoContainer = itemView.findViewById<FrameLayout>(R.id.messageVideoContainer)
-            val videoThumbnail = itemView.findViewById<ImageView>(R.id.messageVideoThumbnail)
-            val videoMeta = itemView.findViewById<TextView>(R.id.messageVideoMeta)
-            val videoView = itemView.findViewById<VideoView>(R.id.messageVideoView)
-            val fullscreenView = itemView.findViewById<TextView>(R.id.messageVideoFullscreenButton)
-            val timeView = itemView.findViewById<TextView>(R.id.messageTimeTextView)
-            val copyView = itemView.findViewById<TextView>(R.id.messageCopyButton)
-            val saveView = itemView.findViewById<TextView>(R.id.messageSaveButton)
+        val itemView = inflater.inflate(R.layout.item_message, messageList, false)
+        val row = itemView.findViewById<LinearLayout>(R.id.messageRow)
+        val bubble = itemView.findViewById<LinearLayout>(R.id.messageBubble)
+        val senderView = itemView.findViewById<TextView>(R.id.messageSenderTextView)
+        val imageView = itemView.findViewById<ImageView>(R.id.messageImageView)
+        val contentView = itemView.findViewById<TextView>(R.id.messageContentTextView)
+        val fileContainer = itemView.findViewById<LinearLayout>(R.id.messageFileContainer)
+        val fileBadge = itemView.findViewById<TextView>(R.id.messageFileBadge)
+        val fileNameView = itemView.findViewById<TextView>(R.id.messageFileNameTextView)
+        val fileMetaView = itemView.findViewById<TextView>(R.id.messageFileMetaTextView)
+        val videoContainer = itemView.findViewById<FrameLayout>(R.id.messageVideoContainer)
+        val videoThumbnail = itemView.findViewById<ImageView>(R.id.messageVideoThumbnail)
+        val videoMeta = itemView.findViewById<TextView>(R.id.messageVideoMeta)
+        val videoView = itemView.findViewById<VideoView>(R.id.messageVideoView)
+        val fullscreenView = itemView.findViewById<TextView>(R.id.messageVideoFullscreenButton)
+        val timeView = itemView.findViewById<TextView>(R.id.messageTimeTextView)
+        val copyView = itemView.findViewById<TextView>(R.id.messageCopyButton)
+        val saveView = itemView.findViewById<TextView>(R.id.messageSaveButton)
 
-            val fromPhone = clip.isFromPhone
-            row.gravity = if (fromPhone) Gravity.END else Gravity.START
-            bubble.setBackgroundResource(
-                if (fromPhone) R.drawable.bg_bubble_phone else R.drawable.bg_bubble_computer
-            )
-            val contentColor = if (fromPhone) {
-                resolveThemeColor(R.attr.colorOnBubblePhone)
+        val fromPhone = clip.isFromPhone
+        row.gravity = if (fromPhone) Gravity.END else Gravity.START
+        bubble.setBackgroundResource(
+            if (fromPhone) R.drawable.bg_bubble_phone else R.drawable.bg_bubble_computer
+        )
+        val contentColor = if (fromPhone) {
+            resolveThemeColor(R.attr.colorOnBubblePhone)
+        } else {
+            resolveThemeColor(R.attr.colorOnBubbleComputer)
+        }
+        senderView.text = getString(
+            if (fromPhone) R.string.sender_phone else R.string.sender_computer
+        )
+        senderView.setTextColor(contentColor)
+        senderView.alpha = 0.85f
+
+        fullscreenView.visibility = View.GONE
+        if (clip.isVideo) {
+            imageView.visibility = View.GONE
+            contentView.visibility = View.GONE
+            fileContainer.visibility = View.GONE
+            videoContainer.visibility = View.VISIBLE
+            sizeVideoPreview(videoContainer, clip)
+            videoThumbnail.setImageDrawable(null)
+            clip.fileName?.let { loadVideoThumbnail(it, videoThumbnail) }
+            val duration = formatDuration(clip.durationMs)
+            val size = formatFileSize(clip.sizeBytes)
+            videoMeta.text = if (size.isEmpty()) {
+                duration
             } else {
-                resolveThemeColor(R.attr.colorOnBubbleComputer)
+                getString(R.string.video_meta_format, duration, size)
             }
-            senderView.text = getString(
-                if (fromPhone) R.string.sender_phone else R.string.sender_computer
-            )
-            senderView.setTextColor(contentColor)
-            senderView.alpha = 0.85f
-
-            fullscreenView.visibility = View.GONE
-            if (clip.isVideo) {
-                imageView.visibility = View.GONE
-                contentView.visibility = View.GONE
-                fileContainer.visibility = View.GONE
-                videoContainer.visibility = View.VISIBLE
-                sizeVideoPreview(videoContainer, clip)
-                videoThumbnail.setImageDrawable(null)
-                clip.fileName?.let { loadVideoThumbnail(it, videoThumbnail) }
-                val duration = formatDuration(clip.durationMs)
-                val size = formatFileSize(clip.sizeBytes)
-                videoMeta.text = if (size.isEmpty()) {
-                    duration
-                } else {
-                    getString(R.string.video_meta_format, duration, size)
-                }
-                videoContainer.setOnClickListener {
-                    toggleInlineVideo(clip, videoContainer, videoView)
-                }
-                fullscreenView.visibility = View.VISIBLE
-                fullscreenView.setOnClickListener {
-                    stopInlineVideo()
-                    openVideoPlayer(clip)
-                }
-            } else if (clip.isImage) {
-                fileContainer.visibility = View.GONE
-                val bitmap = clip.fileName?.let { ClipMedia.decodeBitmap(this, it) }
-                if (bitmap != null) {
-                    videoContainer.visibility = View.GONE
-                    contentView.visibility = View.GONE
-                    imageView.visibility = View.VISIBLE
-                    imageView.maxWidth = maxImageWidth
-                    imageView.maxHeight = maxImageHeight
-                    imageView.setImageBitmap(bitmap)
-                    imageView.setOnClickListener { openImageViewer(clip) }
-                } else {
-                    imageView.visibility = View.GONE
-                    videoContainer.visibility = View.GONE
-                    contentView.visibility = View.VISIBLE
-                    contentView.text = getString(R.string.image_unavailable)
-                    contentView.setTextColor(contentColor)
-                    contentView.maxWidth = maxTextWidth
-                }
-            } else if (clip.isFile) {
-                imageView.visibility = View.GONE
+            videoContainer.setOnClickListener {
+                toggleInlineVideo(clip, videoContainer, videoView)
+            }
+            fullscreenView.visibility = View.VISIBLE
+            fullscreenView.setOnClickListener {
+                stopInlineVideo()
+                openVideoPlayer(clip)
+            }
+        } else if (clip.isImage) {
+            fileContainer.visibility = View.GONE
+            val fileName = clip.fileName
+            if (!fileName.isNullOrEmpty()) {
                 videoContainer.visibility = View.GONE
                 contentView.visibility = View.GONE
-                fileContainer.visibility = View.VISIBLE
-                fileContainer.setBackgroundResource(
-                    if (fromPhone) R.drawable.bg_file_card_phone else R.drawable.bg_clip_card
-                )
-                val displayName = clip.displayName
-                    ?.takeIf { it.isNotBlank() }
-                    ?: clip.fileName
-                    ?: getString(R.string.file_message)
-                fileNameView.text = displayName
-                fileNameView.setTextColor(contentColor)
-                val extension = displayName.substringAfterLast('.', "")
-                    .uppercase(Locale.ROOT)
-                fileBadge.text = if (extension.isEmpty()) "FILE" else extension.take(4)
-                fileMetaView.text = formatFileSize(clip.sizeBytes)
-                    .ifEmpty { getString(R.string.file_unknown_size) }
-                fileMetaView.setTextColor(contentColor)
-                fileMetaView.alpha = 0.72f
+                imageView.visibility = View.VISIBLE
+                imageView.maxWidth = maxImageWidth
+                imageView.maxHeight = maxImageHeight
+                imageView.setImageDrawable(null)
+                imageView.setOnClickListener { openImageViewer(clip) }
+                loadMessageImage(fileName, imageView, contentView, contentColor, maxTextWidth)
             } else {
                 imageView.visibility = View.GONE
                 videoContainer.visibility = View.GONE
-                fileContainer.visibility = View.GONE
                 contentView.visibility = View.VISIBLE
-                contentView.text = clip.content
+                contentView.text = getString(R.string.image_unavailable)
                 contentView.setTextColor(contentColor)
                 contentView.maxWidth = maxTextWidth
             }
+        } else if (clip.isFile) {
+            imageView.visibility = View.GONE
+            videoContainer.visibility = View.GONE
+            contentView.visibility = View.GONE
+            fileContainer.visibility = View.VISIBLE
+            fileContainer.setBackgroundResource(
+                if (fromPhone) R.drawable.bg_file_card_phone else R.drawable.bg_clip_card
+            )
+            val displayName = clip.displayName
+                ?.takeIf { it.isNotBlank() }
+                ?: clip.fileName
+                ?: getString(R.string.file_message)
+            fileNameView.text = displayName
+            fileNameView.setTextColor(contentColor)
+            val extension = displayName.substringAfterLast('.', "")
+                .uppercase(Locale.ROOT)
+            fileBadge.text = if (extension.isEmpty()) "FILE" else extension.take(4)
+            fileMetaView.text = formatFileSize(clip.sizeBytes)
+                .ifEmpty { getString(R.string.file_unknown_size) }
+            fileMetaView.setTextColor(contentColor)
+            fileMetaView.alpha = 0.72f
+        } else {
+            imageView.visibility = View.GONE
+            videoContainer.visibility = View.GONE
+            fileContainer.visibility = View.GONE
+            contentView.visibility = View.VISIBLE
+            contentView.text = clip.content
+            contentView.setTextColor(contentColor)
+            contentView.maxWidth = maxTextWidth
+        }
 
-            timeView.text = formatMessageTime(clip.createdAt)
-            timeView.setTextColor(contentColor)
-            timeView.alpha = 0.72f
+        timeView.text = formatMessageTime(clip.createdAt)
+        timeView.setTextColor(contentColor)
+        timeView.alpha = 0.72f
 
-            if (fromPhone) {
-                copyView.visibility = View.GONE
-            } else {
-                copyView.visibility = View.VISIBLE
-                copyView.setOnClickListener {
-                    if (clip.isImage || clip.isVideo || clip.isFile) {
-                        copyMediaToPhoneClipboard(clip)
-                    } else {
-                        copyToPhoneClipboard(clip.content)
-                    }
+        if (fromPhone) {
+            copyView.visibility = View.GONE
+        } else {
+            copyView.visibility = View.VISIBLE
+            copyView.setOnClickListener {
+                if (clip.isImage || clip.isVideo || clip.isFile) {
+                    copyMediaToPhoneClipboard(clip)
+                } else {
+                    copyToPhoneClipboard(clip.content)
                 }
             }
-            if (!fromPhone && (clip.isImage || clip.isVideo || clip.isFile)) {
-                saveView.visibility = View.VISIBLE
-                saveView.setOnClickListener { saveMediaToGallery(clip) }
-            } else {
-                saveView.visibility = View.GONE
-            }
+        }
+        if (!fromPhone && (clip.isImage || clip.isVideo || clip.isFile)) {
+            saveView.visibility = View.VISIBLE
+            saveView.setOnClickListener { saveMediaToGallery(clip) }
+        } else {
+            saveView.visibility = View.GONE
+        }
 
-            // Long-press any part of the message to show the Delete action.
-            val longClick = View.OnLongClickListener { anchor ->
-                showMessageContextMenu(anchor, clip)
-                true
-            }
-            bubble.setOnLongClickListener(longClick)
-            senderView.setOnLongClickListener(longClick)
-            contentView.setOnLongClickListener(longClick)
-            imageView.setOnLongClickListener(longClick)
-            fileContainer.setOnLongClickListener(longClick)
-            videoContainer.setOnLongClickListener(longClick)
-            videoView.setOnLongClickListener(longClick)
-            timeView.setOnLongClickListener(longClick)
-            messageList.addView(itemView)
+        // Long-press any part of the message to show the Delete action.
+        val longClick = View.OnLongClickListener { anchor ->
+            showMessageContextMenu(anchor, clip)
+            true
         }
-        messageScrollView.post {
-            messageScrollView.fullScroll(View.FOCUS_DOWN)
-        }
+        bubble.setOnLongClickListener(longClick)
+        senderView.setOnLongClickListener(longClick)
+        contentView.setOnLongClickListener(longClick)
+        imageView.setOnLongClickListener(longClick)
+        fileContainer.setOnLongClickListener(longClick)
+        videoContainer.setOnLongClickListener(longClick)
+        videoView.setOnLongClickListener(longClick)
+        timeView.setOnLongClickListener(longClick)
+        return itemView
     }
 
     private fun formatMessageTime(epochMillis: Long): String {
@@ -569,6 +607,33 @@ class MainActivity : BaseActivity() {
         container.findViewById<View>(R.id.messageVideoThumbnail)?.visibility = visibility
         container.findViewById<View>(R.id.messageVideoIcon)?.visibility = visibility
         container.findViewById<View>(R.id.messageVideoMeta)?.visibility = visibility
+    }
+
+    private fun loadMessageImage(
+        fileName: String,
+        imageView: ImageView,
+        contentView: TextView,
+        contentColor: Int,
+        maxTextWidth: Int,
+    ) {
+        imageView.tag = fileName
+        thumbnailExecutor.execute {
+            val bitmap = ClipMedia.decodeBitmap(applicationContext, fileName, maxDimension = 720)
+            thumbnailHandler.post {
+                if (imageView.tag != fileName) {
+                    return@post
+                }
+                if (bitmap != null) {
+                    imageView.setImageBitmap(bitmap)
+                } else {
+                    imageView.visibility = View.GONE
+                    contentView.visibility = View.VISIBLE
+                    contentView.text = getString(R.string.image_unavailable)
+                    contentView.setTextColor(contentColor)
+                    contentView.maxWidth = maxTextWidth
+                }
+            }
+        }
     }
 
     private fun loadVideoThumbnail(fileName: String, imageView: ImageView) {
@@ -1367,5 +1432,7 @@ class MainActivity : BaseActivity() {
         private const val MENU_PICK_FILE = 3
         private const val MENU_DELETE_MESSAGE = 4
         private const val VIDEO_REVEAL_FALLBACK_MS = 300L
+        private const val INITIAL_MESSAGE_BATCH = 20
+        private const val LOAD_EARLIER_BATCH = 20
     }
 }
