@@ -285,7 +285,7 @@
         max-height: 360px;
         border-radius: 8px;
         margin-bottom: 2px;
-        background: #000000;
+        background: rgba(128, 128, 128, 0.15);
     }
     .bubble-file {
         display: flex;
@@ -908,10 +908,16 @@
         return legacyCopyImage(imgEl);
     }
 
-    function mediaUrl(clip) {
-        var url = clip.fileUrl || clip.mediaUrl || clip.imageUrl || '';
+    function appendToken(url) {
+        if (!url) {
+            return '';
+        }
         return url + (url.indexOf('?') >= 0 ? '&' : '?') +
             'token=' + encodeURIComponent(token);
+    }
+
+    function mediaUrl(clip) {
+        return appendToken(clip.fileUrl || clip.mediaUrl || clip.imageUrl || '');
     }
 
     function mediaExt(clip) {
@@ -1077,6 +1083,7 @@
             return;
         }
         if (!videoObserver) {
+            var preloadMargin = Math.max(320, chatScroll.clientHeight || 0);
             videoObserver = new IntersectionObserver(function (entries) {
                 entries.forEach(function (entry) {
                     if (!entry.isIntersecting) {
@@ -1092,7 +1099,7 @@
                     el.preload = 'metadata';
                     el.src = pendingUrl;
                 });
-            }, { root: chatScroll, rootMargin: '120px 0px' });
+            }, { root: chatScroll, rootMargin: preloadMargin + 'px 0px' });
         }
         videoEl.preload = 'none';
         videoEl.setAttribute('data-src', url);
@@ -1140,6 +1147,12 @@
             videoEl.controls = true;
             videoEl.playsInline = true;
             videoEl.loop = true;
+            if (clip.thumbnailUrl) {
+                videoEl.poster = appendToken(clip.thumbnailUrl);
+            }
+            if (clip.width > 0 && clip.height > 0) {
+                videoEl.style.aspectRatio = clip.width + ' / ' + clip.height;
+            }
             videoEl.addEventListener('loadedmetadata', function () {
                 if (stickToBottom) {
                     scrollChatToBottom();

@@ -79,11 +79,18 @@ class MainActivity : BaseActivity() {
 
     private data class ScrollAnchor(val clipId: Long, val offsetPx: Int)
 
+    private data class VideoThumbnailCandidate(
+        val imageView: ImageView,
+        val fileName: String,
+        val distancePx: Int,
+    )
+
     private val timeFormatToday = SimpleDateFormat("HH:mm", Locale.getDefault())
     private val timeFormatWithDate = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault())
     private val statusHandler = Handler(Looper.getMainLooper())
     private val thumbnailHandler = Handler(Looper.getMainLooper())
     private val thumbnailExecutor = Executors.newSingleThreadExecutor()
+    private val visibleVideoThumbnailRunnable = Runnable { loadVisibleVideoThumbnails() }
     private val hideStatusRunnable = Runnable { sendStatusTextView.visibility = View.GONE }
 
     private val dataChangeReceiver = object : BroadcastReceiver() {
@@ -159,6 +166,7 @@ class MainActivity : BaseActivity() {
         plusButton.setOnClickListener { showAddMediaMenu(plusButton) }
         messageScrollView.setOnScrollChangeListener { _, _, _, _, _ ->
             maybeLoadEarlierMessages()
+            scheduleVisibleVideoThumbnails()
         }
     }
 
@@ -200,6 +208,7 @@ class MainActivity : BaseActivity() {
     override fun onDestroy() {
         stopInlineVideo()
         statusHandler.removeCallbacks(hideStatusRunnable)
+        thumbnailHandler.removeCallbacks(visibleVideoThumbnailRunnable)
         thumbnailExecutor.shutdownNow()
         dbHelper.close()
         super.onDestroy()
@@ -281,7 +290,10 @@ class MainActivity : BaseActivity() {
             } else {
                 messageScrollView.fullScroll(View.FOCUS_DOWN)
             }
-            messageScrollView.post { readyToLoadEarlier = true }
+            messageScrollView.post {
+                readyToLoadEarlier = true
+                scheduleVisibleVideoThumbnails()
+            }
         }
     }
 
@@ -322,6 +334,7 @@ class MainActivity : BaseActivity() {
                     messageScrollView.post {
                         loadingEarlier = false
                         maybeLoadEarlierMessages()
+                        scheduleVisibleVideoThumbnails()
                     }
                     return true
                 }
@@ -376,7 +389,10 @@ class MainActivity : BaseActivity() {
             videoContainer.visibility = View.VISIBLE
             sizeVideoPreview(videoContainer, clip)
             videoThumbnail.setImageDrawable(null)
-            clip.fileName?.let { loadVideoThumbnail(it, videoThumbnail) }
+            videoThumbnail.tag = null
+            clip.fileName?.let { fileName ->
+                itemView.tag = fileName
+            }
             val duration = formatDuration(clip.durationMs)
             val size = formatFileSize(clip.sizeBytes)
             videoMeta.text = if (size.isEmpty()) {
@@ -742,12 +758,62 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    private fun scheduleVisibleVideoThumbnails(delayMs: Long = 80L) {
+        thumbnailHandler.removeCallbacks(visibleVideoThumbnailRunnable)
+        if (delayMs <= 0L) {
+            thumbnailHandler.post(visibleVideoThumbnailRunnable)
+        } else {
+            thumbnailHandler.postDelayed(visibleVideoThumbnailRunnable, delayMs)
+        }
+    }
+
+    private fun loadVisibleVideoThumbnails() {
+        if (messageScrollView.height <= 0 ||
+            messageList.childCount == 0 ||
+            !messageScrollView.isAttachedToWindow
+        ) {
+            return
+        }
+        val viewportTop = messageScrollView.scrollY
+        val viewportBottom = viewportTop + messageScrollView.height
+        val preloadMargin = messageScrollView.height
+        val listTop = messageList.top + ((messageList.parent as? View)?.top ?: 0)
+        val candidates = ArrayList<VideoThumbnailCandidate>()
+        for (i in 0 until messageList.childCount) {
+            val itemView = messageList.getChildAt(i)
+            val fileName = itemView.tag as? String ?: continue
+            val imageView = itemView.findViewById<ImageView>(R.id.messageVideoThumbnail)
+            if (imageView.tag == fileName) {
+                continue
+            }
+            val itemTop = listTop + itemView.top
+            val itemBottom = itemTop + itemView.height
+            val distance = when {
+                itemBottom < viewportTop -> viewportTop - itemBottom
+                itemTop > viewportBottom -> itemTop - viewportBottom
+                else -> 0
+            }
+            if (distance <= preloadMargin) {
+                candidates.add(VideoThumbnailCandidate(imageView, fileName, distance))
+            }
+        }
+        candidates.sortBy { it.distancePx }
+        for (candidate in candidates) {
+            if (candidate.imageView.tag != candidate.fileName) {
+                loadVideoThumbnail(candidate.fileName, candidate.imageView)
+            }
+        }
+    }
+
     private fun loadVideoThumbnail(fileName: String, imageView: ImageView) {
         imageView.tag = fileName
         thumbnailExecutor.execute {
             val bitmap = ClipMedia.videoThumbnail(applicationContext, fileName)
             thumbnailHandler.post {
-                if (imageView.tag == fileName && bitmap != null) {
+                if (imageView.tag == fileName &&
+                    imageView.isAttachedToWindow &&
+                    bitmap != null
+                ) {
                     imageView.setImageBitmap(bitmap)
                 }
             }

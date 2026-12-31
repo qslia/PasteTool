@@ -118,6 +118,7 @@ object ClipMedia {
      * Returns a cached preview frame for a stored video (created from the first key
      * frame and saved as a JPEG next to the video), or null when no frame is available.
      */
+    @Synchronized
     fun videoThumbnail(context: Context, fileName: String, maxWidth: Int = 720): Bitmap? {
         if (!isValidFileName(fileName)) {
             return null
@@ -161,6 +162,15 @@ object ClipMedia {
             }
         }
         return scaled
+    }
+
+    /**
+     * Returns the cached JPEG preview file for a stored video, generating it on first use.
+     */
+    fun videoThumbnailFile(context: Context, fileName: String): File? {
+        videoThumbnail(context, fileName) ?: return null
+        val thumbFile = thumbnailFileFor(context, fileName)
+        return thumbFile.takeIf { it.exists() && it.isFile && it.length() > 0L }
     }
 
     /**

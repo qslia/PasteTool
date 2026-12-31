@@ -19,7 +19,8 @@ import java.util.HashMap
  * - POST /api/clips/file uploads a generic file from the computer to the phone.
  * - Clips saved by the phone app with source "phone" (text, image, video or file) are
  *   returned by GET /api/clips; media/file clips point at GET /api/media/{fileName},
- *   which supports byte ranges so the webpage's video player can seek.
+ *   which supports byte ranges so the webpage's video player can seek. Videos also
+ *   point at GET /api/thumb/{fileName} for a cached JPEG poster frame.
  * Every API/media request must carry the token generated at start. A browser opening
  * GET / or /index.html without a token gets a login page guarded by the account and
  * password set on the phone, then is redirected to the tokenized conversation URL.
@@ -78,6 +79,8 @@ class WebAdminServer(
                     handleDelete(parseId(uri))
                 session.method == Method.GET && MEDIA_PATH.matches(uri) ->
                     handleMedia(session, uri)
+                session.method == Method.GET && THUMB_PATH.matches(uri) ->
+                    handleVideoThumbnail(uri)
                 else -> jsonError(Response.Status.NOT_FOUND, "API not found")
             }
         } catch (e: ApiException) {
@@ -442,6 +445,23 @@ class WebAdminServer(
         }
     }
 
+    private fun handleVideoThumbnail(uri: String): Response {
+        val fileName = uri.substringAfterLast('/')
+        if (!ClipMedia.isValidFileName(fileName)) {
+            throw ApiException(Response.Status.BAD_REQUEST, "Invalid file name")
+        }
+        val thumbFile = ClipMedia.videoThumbnailFile(context, fileName)
+            ?: throw ApiException(Response.Status.NOT_FOUND, "Thumbnail not found")
+        val response = newFixedLengthResponse(
+            Response.Status.OK,
+            "image/jpeg",
+            FileInputStream(thumbFile),
+            thumbFile.length(),
+        )
+        response.addHeader("Cache-Control", "private, max-age=3600")
+        return response
+    }
+
     /**
      * Parses a single "bytes=start-end" / "bytes=start-" / "bytes=-suffix" range.
      * Returns null when the header is absent, malformed or unsatisfiable.
@@ -591,6 +611,7 @@ class WebAdminServer(
                 json.put("durationMs", durationMs)
                 json.put("sizeBytes", sizeBytes)
                 json.put("mediaUrl", "/api/media/$fileName")
+                json.put("thumbnailUrl", "/api/thumb/$fileName")
             } else {
                 json.put("imageUrl", "/api/media/$fileName")
             }
@@ -660,5 +681,6 @@ class WebAdminServer(
         private const val MAX_JSON_BODY_BYTES = 1024 * 1024
         private val CLIP_ITEM_PATH = Regex("^/api/clips/\\d+$")
         private val MEDIA_PATH = Regex("^/api/media/[A-Za-z0-9][A-Za-z0-9_.-]*$")
+        private val THUMB_PATH = Regex("^/api/thumb/[A-Za-z0-9][A-Za-z0-9_.-]*$")
     }
 }
