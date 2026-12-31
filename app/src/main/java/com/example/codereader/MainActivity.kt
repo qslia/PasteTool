@@ -83,6 +83,7 @@ class MainActivity : BaseActivity() {
     private var composerScrollAccumulator = 0
     private var lastComposerScrollY = 0
     private var suppressComposerAutoHide = false
+    private var pendingScrollAnchor: ScrollAnchor? = null
 
     private data class ScrollAnchor(val clipId: Long, val offsetPx: Int)
 
@@ -149,6 +150,16 @@ class MainActivity : BaseActivity() {
             header = findViewById(R.id.headerBar),
             handleIme = true,
         )
+        pendingScrollAnchor = if (savedInstanceState != null &&
+            savedInstanceState.containsKey(STATE_SCROLL_ANCHOR_ID)
+        ) {
+            ScrollAnchor(
+                savedInstanceState.getLong(STATE_SCROLL_ANCHOR_ID),
+                savedInstanceState.getInt(STATE_SCROLL_ANCHOR_OFFSET),
+            )
+        } else {
+            null
+        }
         dbHelper = ClipDbHelper(this)
 
         headerTitle = findViewById(R.id.headerTitle)
@@ -320,10 +331,19 @@ class MainActivity : BaseActivity() {
         if (skipNextResumeRefresh) {
             skipNextResumeRefresh = false
         } else if (!hasRenderedMessages) {
-            refreshClips()
+            val anchor = pendingScrollAnchor
+            pendingScrollAnchor = null
+            refreshClips(anchor)
         } else {
             refreshClipsPreservingScroll()
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        val anchor = captureScrollAnchor() ?: return
+        outState.putLong(STATE_SCROLL_ANCHOR_ID, anchor.clipId)
+        outState.putInt(STATE_SCROLL_ANCHOR_OFFSET, anchor.offsetPx)
     }
 
     override fun onStop() {
@@ -349,10 +369,10 @@ class MainActivity : BaseActivity() {
         super.onDestroy()
     }
 
-    private fun refreshClips() {
+    private fun refreshClips(anchor: ScrollAnchor? = null) {
         // Oldest at the top, newest at the bottom like a chat thread.
         val clips = dbHelper.getAllClips().sortedBy { it.id }
-        renderMessages(clips)
+        renderMessages(clips, anchor)
     }
 
     private fun refreshClipsPreservingScroll() {
@@ -1705,5 +1725,7 @@ class MainActivity : BaseActivity() {
         private const val COMPOSER_SCROLL_SLOP_DP = 24f
         private const val COMPOSER_SHOW_DISTANCE_DP = 96f
         private const val COMPOSER_ANIMATION_MS = 180L
+        private const val STATE_SCROLL_ANCHOR_ID = "scroll_anchor_clip_id"
+        private const val STATE_SCROLL_ANCHOR_OFFSET = "scroll_anchor_offset_px"
     }
 }
