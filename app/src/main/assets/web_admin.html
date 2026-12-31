@@ -645,7 +645,7 @@
                 <textarea id="sendText" class="composer-input" spellcheck="false"
                     data-i18n-placeholder="composerPlaceholder"
                     data-i18n-title="hint"
-                    title="Ctrl+Enter sends. You can also paste or drop images/videos/files here, or click Send image / Send video / Send file (multiple selection supported; image max 10 MB, video/file max 100 MB)."
+                    title="Ctrl+Enter sends. You can also paste or drop images/videos/files here, or click Send image / Send video / Send file (multiple selection supported; image/video/file max 4 GB)."
                     placeholder="Type or paste a message to send to the phone (Ctrl+V)..."></textarea>
                 <div class="composer-toolbar">
                     <div class="composer-tools">
@@ -709,9 +709,9 @@
     var COMPOSER_SCROLL_SLOP = 24;
     var COMPOSER_SHOW_DISTANCE = 96;
     var COMPOSER_ANIMATION_MS = 180;
-    var MAX_IMAGE_BYTES = 10 * 1024 * 1024;
-    var MAX_VIDEO_BYTES = 100 * 1024 * 1024;
-    var MAX_FILE_BYTES = 100 * 1024 * 1024;
+    var MAX_IMAGE_BYTES = 4 * 1024 * 1024 * 1024;
+    var MAX_VIDEO_BYTES = 4 * 1024 * 1024 * 1024;
+    var MAX_FILE_BYTES = 4 * 1024 * 1024 * 1024;
     var LANG_KEY = 'pasteToolWebLang';
     var THEME_KEY = 'pasteToolWebTheme';
     var THEME_IDS = ['light', 'dark', 'mori_soft', 'mori_forest'];
@@ -729,7 +729,7 @@
             emptyChat: 'No messages yet.<br>Send text, an image, a video or a file with the composer below, or use + on the phone to send an image, video or file.',
             showInputAndLatest: 'Latest · Show input',
             composerPlaceholder: 'Type or paste a message to send to the phone (Ctrl+V)...',
-            hint: 'Ctrl+Enter sends. You can also paste or drop images/videos/files here, or click Send image / Send video / Send file (multiple selection supported; image max 10 MB, video/file max 100 MB).',
+            hint: 'Ctrl+Enter sends. You can also paste or drop images/videos/files here, or click Send image / Send video / Send file (multiple selection supported; image/video/file max 4 GB).',
             clear: 'Clear',
             sendImage: 'Send image',
             sendVideo: 'Send video',
@@ -740,7 +740,7 @@
             computer: 'Computer',
             copy: 'Copy',
             copied: 'Copied ✓',
-            save: 'Save',
+            download: 'Download',
             delete: 'Delete',
             themeLight: 'Light',
             themeDark: 'Dark',
@@ -755,15 +755,15 @@
             msgMissingToken: 'The address is missing its token',
             msgOnlyImages: 'Only image files can be sent here',
             msgOnlyVideos: 'Only video files can be sent here',
-            msgImageTooLarge: 'Image is too large (max 10 MB)',
-            msgVideoTooLarge: 'Video is too large (max 100 MB)',
+            msgImageTooLarge: 'Image is too large (max 4 GB)',
+            msgVideoTooLarge: 'Video is too large (max 4 GB)',
             msgImageUploadFailed: 'Image upload failed',
             msgVideoUploadFailed: 'Video upload failed',
             msgFileUploadFailed: 'File upload failed',
             msgImageSent: 'Image sent to phone',
             msgVideoSent: 'Video sent to phone',
             msgFileSent: 'File sent to phone',
-            msgFileTooLarge: 'File is too large (max 100 MB)',
+            msgFileTooLarge: 'File is too large (max 4 GB)',
             msgTextRequired: 'Text is required',
             msgSentToPhone: 'Sent to phone',
             msgRequestFailed: 'Request failed'
@@ -779,7 +779,7 @@
             emptyChat: '还没有消息。<br>使用下方输入框发送文字、图片、视频或文件，或者在手机上点击 + 发送图片、视频或文件。',
             showInputAndLatest: '最新消息 · 显示输入框',
             composerPlaceholder: '输入或粘贴要发送到手机的消息（Ctrl+V）...',
-            hint: 'Ctrl+Enter 发送。也可以在此粘贴或拖入图片/视频/文件，或点击发送图片 / 发送视频 / 发送文件（支持一次选择多个文件；图片最大 10 MB，视频/文件最大 100 MB）。',
+            hint: 'Ctrl+Enter 发送。也可以在此粘贴或拖入图片/视频/文件，或点击发送图片 / 发送视频 / 发送文件（支持一次选择多个文件；图片/视频/文件最大 4 GB）。',
             clear: '清空',
             sendImage: '发送图片',
             sendVideo: '发送视频',
@@ -790,7 +790,7 @@
             computer: '电脑',
             copy: '复制',
             copied: '已复制 ✓',
-            save: '保存',
+            download: '下载',
             delete: '删除',
             themeLight: '浅色',
             themeDark: '深色',
@@ -805,15 +805,15 @@
             msgMissingToken: '地址缺少令牌',
             msgOnlyImages: '这里只能发送图片文件',
             msgOnlyVideos: '这里只能发送视频文件',
-            msgImageTooLarge: '图片过大（最大 10 MB）',
-            msgVideoTooLarge: '视频过大（最大 100 MB）',
+            msgImageTooLarge: '图片过大（最大 4 GB）',
+            msgVideoTooLarge: '视频过大（最大 4 GB）',
             msgImageUploadFailed: '图片上传失败',
             msgVideoUploadFailed: '视频上传失败',
             msgFileUploadFailed: '文件上传失败',
             msgImageSent: '图片已发送到手机',
             msgVideoSent: '视频已发送到手机',
             msgFileSent: '文件已发送到手机',
-            msgFileTooLarge: '文件过大（最大 100 MB）',
+            msgFileTooLarge: '文件过大（最大 4 GB）',
             msgTextRequired: '请输入文字内容',
             msgSentToPhone: '已发送到手机',
             msgRequestFailed: '请求失败'
@@ -857,9 +857,9 @@
         'Not a valid image': '不是有效的图片',
         'Not a valid video': '不是有效的视频',
         'Invalid file': '文件无效',
-        'Image is too large (max 10 MB)': '图片过大（最大 10 MB）',
-        'Video is too large (max 100 MB)': '视频过大（最大 100 MB）',
-        'File is too large (max 100 MB)': '文件过大（最大 100 MB）',
+        'Image is too large (max 4 GB)': '图片过大（最大 4 GB）',
+        'Video is too large (max 4 GB)': '视频过大（最大 4 GB）',
+        'File is too large (max 4 GB)': '文件过大（最大 4 GB）',
         'Clip not found': '消息不存在',
         'Media not found': '文件不存在',
         'API not found': '接口不存在'
@@ -957,7 +957,8 @@
         if (value <= 0) return '';
         if (value < 1024) return value + ' B';
         if (value < 1024 * 1024) return (value / 1024).toFixed(1) + ' KB';
-        return (value / (1024 * 1024)).toFixed(1) + ' MB';
+        if (value < 1024 * 1024 * 1024) return (value / (1024 * 1024)).toFixed(1) + ' MB';
+        return (value / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
     }
 
     function showMessage(element, text, isError) {
@@ -1301,6 +1302,40 @@
         videoObserver.observe(videoEl);
     }
 
+    function downloadMessage(clip, mediaFileUrl) {
+        var fileName;
+        if (clip.type === 'file') {
+            fileName = clip.name || ('file-' + clip.id + '.' + mediaExt(clip));
+        } else if (clip.type === 'video') {
+            fileName = 'paste-video-' + clip.id + '.' + mediaExt(clip);
+        } else if (clip.type === 'image') {
+            fileName = 'paste-image-' + clip.id + '.' + mediaExt(clip);
+        } else {
+            fileName = 'message-' + clip.id + '.txt';
+        }
+        var link = document.createElement('a');
+        link.download = fileName;
+        var blobUrl = null;
+        if (clip.type === 'text') {
+            blobUrl = URL.createObjectURL(new Blob(
+                [String(clip.content || '')],
+                { type: 'text/plain;charset=utf-8' }
+            ));
+            link.href = blobUrl;
+        } else {
+            link.href = mediaFileUrl;
+        }
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        if (blobUrl) {
+            setTimeout(function () {
+                URL.revokeObjectURL(blobUrl);
+            }, 1000);
+        }
+    }
+
     function buildMessage(clip) {
         var fromPhone = clip.source === 'phone';
         var isImage = clip.type === 'image';
@@ -1425,19 +1460,14 @@
             footer.appendChild(copyButton);
         }
 
-        // Only media/files received from the phone need saving; files sent from this
-        // computer are already on the computer.
-        if (fromPhone && (isImage || isVideo || isFile)) {
-            var saveLink = document.createElement('a');
-            saveLink.className = 'bubble-btn';
-            saveLink.href = mediaFileUrl;
-            saveLink.download = isFile
-                ? (clip.name || ('file-' + clip.id + '.' + mediaExt(clip)))
-                : ('paste-' + (isVideo ? 'video' : 'image') + '-' +
-                    clip.id + '.' + mediaExt(clip));
-            saveLink.textContent = t('save');
-            footer.appendChild(saveLink);
-        }
+        var downloadButton = document.createElement('button');
+        downloadButton.type = 'button';
+        downloadButton.className = 'bubble-btn';
+        downloadButton.textContent = t('download');
+        downloadButton.addEventListener('click', function () {
+            downloadMessage(clip, mediaFileUrl);
+        });
+        footer.appendChild(downloadButton);
 
         var deleteButton = document.createElement('button');
         deleteButton.type = 'button';

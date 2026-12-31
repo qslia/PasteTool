@@ -14,6 +14,7 @@ data class SavedImage(
     val mimeType: String,
     val width: Int,
     val height: Int,
+    val sizeBytes: Long,
 )
 
 data class SavedVideo(
@@ -39,9 +40,11 @@ data class SavedFile(
  * through the FileProvider.
  */
 object ClipMedia {
-    const val MAX_IMAGE_BYTES = 10 * 1024 * 1024
-    const val MAX_VIDEO_BYTES = 100 * 1024 * 1024
-    const val MAX_FILE_BYTES = 100 * 1024 * 1024
+    const val MAX_UPLOAD_BYTES = 4L * 1024 * 1024 * 1024
+    const val MAX_IMAGE_BYTES = MAX_UPLOAD_BYTES
+    const val MAX_VIDEO_BYTES = MAX_UPLOAD_BYTES
+    const val MAX_FILE_BYTES = MAX_UPLOAD_BYTES
+    private const val BYTES_PER_GB = 1024L * 1024 * 1024
     private const val MEDIA_DIR_NAME = "media"
     private const val MAX_SERVED_FILE_NAME_LENGTH = 120
     private const val MAX_DISPLAY_NAME_LENGTH = 200
@@ -174,20 +177,37 @@ object ClipMedia {
     }
 
     /**
-     * Validates image bytes, stores them in the media directory and returns the stored
-     * file name, mime type and decoded dimensions. Throws IllegalArgumentException with
-     * a user-readable message when the bytes are not a supported image.
+     * Streams an image from [input] into the media directory (up to [maxBytes]), validates
+     * its dimensions with BitmapFactory and returns the stored file name, mime type and
+     * decoded dimensions. Throws IllegalArgumentException with a user-readable message
+     * when the image is empty, too large or not a supported image.
      */
-    fun saveImage(context: Context, bytes: ByteArray): SavedImage {
-        require(bytes.isNotEmpty()) { "Image is empty" }
-        require(bytes.size <= MAX_IMAGE_BYTES) {
-            "Image is too large (max ${MAX_IMAGE_BYTES / (1024 * 1024)} MB)"
-        }
-
+    fun saveImage(
+        context: Context,
+        input: InputStream,
+        maxBytes: Long = MAX_IMAGE_BYTES,
+    ): SavedImage {
         val dir = mediaDir(context)
         val tempFile = File(dir, "upload_${UUID.randomUUID()}.tmp")
-        tempFile.writeBytes(bytes)
+        var total = 0L
         try {
+            tempFile.outputStream().use { output ->
+                val buffer = ByteArray(64 * 1024)
+                while (true) {
+                    val read = input.read(buffer)
+                    if (read < 0) {
+                        break
+                    }
+                    total += read
+                    if (total > maxBytes) {
+                        throw IllegalArgumentException(
+                            "Image is too large (max ${maxSizeLabel(maxBytes)})"
+                        )
+                    }
+                    output.write(buffer, 0, read)
+                }
+            }
+            require(total > 0L) { "Image is empty" }
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeFile(tempFile.absolutePath, bounds)
             val width = bounds.outWidth
@@ -207,6 +227,7 @@ object ClipMedia {
                 mimeType = mime,
                 width = width,
                 height = height,
+                sizeBytes = total,
             )
         } catch (e: Exception) {
             tempFile.delete()
@@ -223,7 +244,7 @@ object ClipMedia {
         context: Context,
         input: InputStream,
         mimeHint: String? = null,
-        maxBytes: Int = MAX_VIDEO_BYTES,
+        maxBytes: Long = MAX_VIDEO_BYTES,
     ): SavedVideo {
         val dir = mediaDir(context)
         val tempFile = File(dir, "upload_${UUID.randomUUID()}.tmp")
@@ -239,7 +260,7 @@ object ClipMedia {
                     total += read
                     if (total > maxBytes) {
                         throw IllegalArgumentException(
-                            "Video is too large (max ${maxBytes / (1024 * 1024)} MB)"
+                            "Video is too large (max ${maxSizeLabel(maxBytes)})"
                         )
                     }
                     output.write(buffer, 0, read)
@@ -264,7 +285,7 @@ object ClipMedia {
         input: InputStream,
         displayName: String? = null,
         mimeHint: String? = null,
-        maxBytes: Int = MAX_FILE_BYTES,
+        maxBytes: Long = MAX_FILE_BYTES,
     ): SavedFile {
         val dir = mediaDir(context)
         val tempFile = File(dir, "upload_${UUID.randomUUID()}.tmp")
@@ -280,7 +301,7 @@ object ClipMedia {
                     total += read
                     if (total > maxBytes) {
                         throw IllegalArgumentException(
-                            "File is too large (max ${maxBytes / (1024 * 1024)} MB)"
+                            "File is too large (max ${maxSizeLabel(maxBytes)})"
                         )
                     }
                     output.write(buffer, 0, read)
@@ -306,6 +327,13 @@ object ClipMedia {
             throw e
         }
     }
+
+    private fun maxSizeLabel(maxBytes: Long): String =
+        if (maxBytes >= BYTES_PER_GB && maxBytes % BYTES_PER_GB == 0L) {
+            "${maxBytes / BYTES_PER_GB} GB"
+        } else {
+            "${maxBytes / (1024L * 1024L)} MB"
+        }
 
     fun sanitizeDisplayName(raw: String?): String {
         val base = raw.orEmpty()

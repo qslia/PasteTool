@@ -259,12 +259,19 @@ class WebAdminServer(
         if (!contentType.startsWith("image/")) {
             throw ApiException(Response.Status.BAD_REQUEST, "Only image uploads are supported")
         }
-        val bytes = readBodyBytes(session, ClipMedia.MAX_IMAGE_BYTES)
-        if (bytes.isEmpty()) {
+        val length = session.headers["content-length"]?.toLongOrNull() ?: -1L
+        if (length <= 0L) {
             throw ApiException(Response.Status.BAD_REQUEST, "Image is empty")
         }
+        if (length > ClipMedia.MAX_IMAGE_BYTES) {
+            val maxGb = ClipMedia.MAX_IMAGE_BYTES / (1024L * 1024L * 1024L)
+            throw ApiException(Response.Status.BAD_REQUEST, "Image is too large (max $maxGb GB)")
+        }
         val saved = try {
-            ClipMedia.saveImage(context, bytes)
+            // Read exactly Content-Length bytes so HTTP keep-alive connections do not
+            // block waiting for the next request.
+            val bounded = BoundedInputStream(session.inputStream, length)
+            ClipMedia.saveImage(context, bounded)
         } catch (e: IllegalArgumentException) {
             throw ApiException(Response.Status.BAD_REQUEST, e.message ?: "Invalid image")
         }
@@ -278,7 +285,7 @@ class WebAdminServer(
                     mimeType = saved.mimeType,
                     width = saved.width,
                     height = saved.height,
-                    sizeBytes = bytes.size.toLong(),
+                    sizeBytes = saved.sizeBytes,
                 )
             }
         } catch (e: Exception) {
@@ -306,8 +313,8 @@ class WebAdminServer(
             throw ApiException(Response.Status.BAD_REQUEST, "Video is empty")
         }
         if (length > ClipMedia.MAX_VIDEO_BYTES) {
-            val maxMb = ClipMedia.MAX_VIDEO_BYTES / (1024 * 1024)
-            throw ApiException(Response.Status.BAD_REQUEST, "Video is too large (max $maxMb MB)")
+            val maxGb = ClipMedia.MAX_VIDEO_BYTES / (1024L * 1024L * 1024L)
+            throw ApiException(Response.Status.BAD_REQUEST, "Video is too large (max $maxGb GB)")
         }
         val saved = try {
             // Read exactly Content-Length bytes: the browser keeps the HTTP/1.1
@@ -354,10 +361,10 @@ class WebAdminServer(
             throw ApiException(Response.Status.BAD_REQUEST, "File is empty")
         }
         if (length > ClipMedia.MAX_FILE_BYTES) {
-            val maxMb = ClipMedia.MAX_FILE_BYTES / (1024 * 1024)
+            val maxGb = ClipMedia.MAX_FILE_BYTES / (1024L * 1024L * 1024L)
             throw ApiException(
                 Response.Status.BAD_REQUEST,
-                "File is too large (max $maxMb MB)",
+                "File is too large (max $maxGb GB)",
             )
         }
         val saved = try {

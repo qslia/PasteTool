@@ -60,7 +60,7 @@
     <string name="file_read_failed">Could not read the file</string>
     <string name="file_read_failed_with_reason">Could not read the file (%1$s)</string>
     <string name="file_send_failed_with_reason">Could not send the file (%1$s)</string>
-    <string name="file_too_large">File is too large (max 100 MB)</string>
+    <string name="file_too_large">File is too large (max 4 GB)</string>
     <string name="sent_file_to_computer">File sent to the computer</string>
     <string name="copied_file_to_phone">File copied to phone clipboard</string>
     <string name="file_copy_failed">Could not copy the file</string>
@@ -73,7 +73,7 @@
     <string name="video_read_failed">Could not read the video</string>
     <string name="video_read_failed_with_reason">Could not read the video (%1$s)</string>
     <string name="video_send_failed_with_reason">Could not send the video (%1$s)</string>
-    <string name="video_too_large">Video is too large (max 100 MB)</string>
+    <string name="video_too_large">Video is too large (max 4 GB)</string>
     <string name="sent_video_to_computer">Video sent to the computer</string>
     <string name="video_meta_format">%1$s · %2$s</string>
     <string name="copied_video_to_phone">Video copied to phone clipboard</string>
@@ -99,9 +99,11 @@
     <string name="image_unavailable">Image is unavailable</string>
     <string name="copied_image_to_phone">Image copied to phone clipboard</string>
     <string name="image_copy_failed">Could not copy the image</string>
+    <string name="sending_image">Sending image…</string>
     <string name="image_read_failed">Could not read the image</string>
     <string name="image_read_failed_with_reason">Could not read the image (%1$s)</string>
-    <string name="image_too_large">Image is too large (max 10 MB)</string>
+    <string name="image_send_failed_with_reason">Could not send the image (%1$s)</string>
+    <string name="image_too_large">Image is too large (max 4 GB)</string>
     <string name="sent_image_to_computer">Image sent to the computer</string>
 
     <string name="home_intro_title">Welcome to Paste Tool</string>

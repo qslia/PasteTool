@@ -41,7 +41,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -1052,7 +1051,10 @@ class MainActivity : BaseActivity() {
         return when {
             bytes < 1024L -> "$bytes B"
             bytes < 1024L * 1024L -> String.format(Locale.US, "%.1f KB", bytes / 1024.0)
-            else -> String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+            bytes < 1024L * 1024L * 1024L ->
+                String.format(Locale.US, "%.1f MB", bytes / (1024.0 * 1024.0))
+            else ->
+                String.format(Locale.US, "%.2f GB", bytes / (1024.0 * 1024.0 * 1024.0))
         }
     }
 
@@ -1350,28 +1352,56 @@ class MainActivity : BaseActivity() {
     }
 
     private fun sendImageUri(uri: Uri) {
-        val (bytes, error) = readClipboardImageBytes(uri)
-        if (bytes == null) {
-            showSendStatus(error ?: getString(R.string.image_read_failed), true)
-            return
-        }
-        val saved = try {
-            ClipMedia.saveImage(this, bytes)
+        val input = try {
+            contentResolver.openInputStream(uri)
         } catch (e: Exception) {
-            showSendStatus(e.message ?: getString(R.string.image_read_failed), true)
+            val reason = e.localizedMessage ?: e.javaClass.simpleName
+            showSendStatus(getString(R.string.image_read_failed_with_reason, reason), true)
             return
         }
-        dbHelper.insertClip(
-            content = "",
-            source = Clip.SOURCE_PHONE,
-            type = Clip.TYPE_IMAGE,
-            fileName = saved.fileName,
-            mimeType = saved.mimeType,
-            width = saved.width,
-            height = saved.height,
-        )
-        showSendStatus(getString(R.string.sent_image_to_computer), false)
-        refreshClips()
+        if (input == null) {
+            showSendStatus(getString(R.string.image_read_failed), true)
+            return
+        }
+        showSendStatus(getString(R.string.sending_image), false)
+
+        val appContext = applicationContext
+        Thread {
+            var saved: SavedImage? = null
+            var error: String? = null
+            try {
+                saved = input.use { stream -> ClipMedia.saveImage(appContext, stream) }
+            } catch (e: Exception) {
+                error = e.localizedMessage ?: e.message ?: e.javaClass.simpleName
+            }
+            val result = saved
+            val failure = error
+            runOnUiThread {
+                if (isFinishing || isDestroyed) {
+                    return@runOnUiThread
+                }
+                if (result == null) {
+                    val reason = failure ?: getString(R.string.image_read_failed)
+                    showSendStatus(
+                        getString(R.string.image_send_failed_with_reason, reason),
+                        true,
+                    )
+                } else {
+                    dbHelper.insertClip(
+                        content = "",
+                        source = Clip.SOURCE_PHONE,
+                        type = Clip.TYPE_IMAGE,
+                        fileName = result.fileName,
+                        mimeType = result.mimeType,
+                        width = result.width,
+                        height = result.height,
+                        sizeBytes = result.sizeBytes,
+                    )
+                    showSendStatus(getString(R.string.sent_image_to_computer), false)
+                    refreshClips()
+                }
+            }
+        }.start()
     }
 
     private fun sendVideoUri(uri: Uri) {
@@ -1516,33 +1546,6 @@ class MainActivity : BaseActivity() {
                 }
             }
         }.start()
-    }
-
-    private fun readClipboardImageBytes(uri: Uri): Pair<ByteArray?, String?> {
-        return try {
-            val input = contentResolver.openInputStream(uri)
-                ?: return Pair(null, getString(R.string.image_read_failed))
-            input.use { stream ->
-                val output = ByteArrayOutputStream()
-                val buffer = ByteArray(16 * 1024)
-                var total = 0
-                while (true) {
-                    val read = stream.read(buffer)
-                    if (read < 0) {
-                        break
-                    }
-                    total += read
-                    if (total > ClipMedia.MAX_IMAGE_BYTES) {
-                        return Pair(null, getString(R.string.image_too_large))
-                    }
-                    output.write(buffer, 0, read)
-                }
-                Pair(output.toByteArray(), null)
-            }
-        } catch (e: Exception) {
-            val reason = e.localizedMessage ?: e.javaClass.simpleName
-            Pair(null, getString(R.string.image_read_failed_with_reason, reason))
-        }
     }
 
     private fun showSendStatus(message: String, isError: Boolean) {
