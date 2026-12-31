@@ -369,15 +369,15 @@
                 data-i18n-placeholder="composerPlaceholder"
                 placeholder="Type or paste a message to send to the phone (Ctrl+V)..."></textarea>
             <div class="composer-footer">
-                <span class="hint-inline" data-i18n="hint">Ctrl+Enter sends. You can also paste or drop an image/video/file here, or click Send image / Send video / Send file (image max 10 MB, video/file max 100 MB).</span>
+                <span class="hint-inline" data-i18n="hint">Ctrl+Enter sends. You can also paste or drop images/videos/files here, or click Send image / Send video / Send file (multiple selection supported; image max 10 MB, video/file max 100 MB).</span>
                 <div class="form-actions">
                     <button id="clearSendButton" type="button" data-i18n="clear">Clear</button>
                     <button id="sendImageButton" type="button" data-i18n="sendImage">Send image</button>
-                    <input id="sendImageInput" type="file" accept="image/*" hidden>
+                    <input id="sendImageInput" type="file" accept="image/*" multiple hidden>
                     <button id="sendVideoButton" type="button" data-i18n="sendVideo">Send video</button>
-                    <input id="sendVideoInput" type="file" accept="video/*" hidden>
+                    <input id="sendVideoInput" type="file" accept="video/*" multiple hidden>
                     <button id="sendFileButton" type="button" data-i18n="sendFile">Send file</button>
-                    <input id="sendFileInput" type="file" hidden>
+                    <input id="sendFileInput" type="file" multiple hidden>
                     <button id="sendButton" type="submit" class="primary" data-i18n="sendToPhone">Send to phone</button>
                 </div>
             </div>
@@ -409,7 +409,7 @@
             clearAllConfirm: 'Clear the whole conversation on the phone?',
             emptyChat: 'No messages yet.<br>Send text, an image, a video or a file with the composer below, or use + on the phone to send an image, video or file.',
             composerPlaceholder: 'Type or paste a message to send to the phone (Ctrl+V)...',
-            hint: 'Ctrl+Enter sends. You can also paste or drop an image/video/file here, or click Send image / Send video / Send file (image max 10 MB, video/file max 100 MB).',
+            hint: 'Ctrl+Enter sends. You can also paste or drop images/videos/files here, or click Send image / Send video / Send file (multiple selection supported; image max 10 MB, video/file max 100 MB).',
             clear: 'Clear',
             sendImage: 'Send image',
             sendVideo: 'Send video',
@@ -452,7 +452,7 @@
             clearAllConfirm: '确定清空手机上的全部对话吗？',
             emptyChat: '还没有消息。<br>使用下方输入框发送文字、图片、视频或文件，或者在手机上点击 + 发送图片、视频或文件。',
             composerPlaceholder: '输入或粘贴要发送到手机的消息（Ctrl+V）...',
-            hint: 'Ctrl+Enter 发送。也可以在此粘贴或拖入图片/视频/文件，或点击发送图片 / 发送视频 / 发送文件（图片最大 10 MB，视频/文件最大 100 MB）。',
+            hint: 'Ctrl+Enter 发送。也可以在此粘贴或拖入图片/视频/文件，或点击发送图片 / 发送视频 / 发送文件（支持一次选择多个文件；图片最大 10 MB，视频/文件最大 100 MB）。',
             clear: '清空',
             sendImage: '发送图片',
             sendVideo: '发送视频',
@@ -804,6 +804,29 @@
         }
     }
 
+    async function uploadSelectedFiles(files, kind) {
+        for (var i = 0; i < files.length; i++) {
+            if (kind === 'video') {
+                await uploadMedia(files[i], 'video');
+            } else if (kind === 'image') {
+                await uploadMedia(files[i], 'image');
+            } else {
+                await uploadFile(files[i]);
+            }
+        }
+    }
+
+    async function uploadAnyFile(file) {
+        var mime = guessMime(file);
+        if (mime.indexOf('image/') === 0) {
+            await uploadMedia(file, 'image');
+        } else if (mime.indexOf('video/') === 0) {
+            await uploadMedia(file, 'video');
+        } else {
+            await uploadFile(file);
+        }
+    }
+
     async function uploadFile(file) {
         if (!token) {
             showMessage(sendMessage, t('msgMissingToken'), true);
@@ -1135,10 +1158,10 @@
     });
 
     sendImageInput.addEventListener('change', function () {
-        var file = sendImageInput.files && sendImageInput.files[0];
+        var files = Array.prototype.slice.call(sendImageInput.files || []);
         sendImageInput.value = '';
-        if (file) {
-            uploadMedia(file, 'image');
+        if (files.length) {
+            uploadSelectedFiles(files, 'image');
         }
     });
 
@@ -1147,10 +1170,10 @@
     });
 
     sendVideoInput.addEventListener('change', function () {
-        var file = sendVideoInput.files && sendVideoInput.files[0];
+        var files = Array.prototype.slice.call(sendVideoInput.files || []);
         sendVideoInput.value = '';
-        if (file) {
-            uploadMedia(file, 'video');
+        if (files.length) {
+            uploadSelectedFiles(files, 'video');
         }
     });
 
@@ -1159,31 +1182,30 @@
     });
 
     sendFileInput.addEventListener('change', function () {
-        var file = sendFileInput.files && sendFileInput.files[0];
+        var files = Array.prototype.slice.call(sendFileInput.files || []);
         sendFileInput.value = '';
-        if (file) {
-            uploadFile(file);
+        if (files.length) {
+            uploadSelectedFiles(files, 'file');
         }
     });
 
-    // Pasting an image, video or file anywhere on the page sends it to the phone.
+    // Pasting images, videos or files anywhere on the page sends them to the phone.
     document.addEventListener('paste', function (ev) {
         var items = ev.clipboardData && ev.clipboardData.items;
         if (!items) return;
+        var files = [];
         for (var i = 0; i < items.length; i++) {
             if (items[i].kind !== 'file') continue;
-            var itemType = items[i].type || '';
             var file = items[i].getAsFile();
-            if (!file) continue;
-            if (itemType.indexOf('image/') === 0 || itemType.indexOf('video/') === 0) {
-                ev.preventDefault();
-                uploadMedia(file, itemType.indexOf('video/') === 0 ? 'video' : 'image');
-                return;
-            }
-            ev.preventDefault();
-            uploadFile(file);
-            return;
+            if (file) files.push(file);
         }
+        if (!files.length) return;
+        ev.preventDefault();
+        (async function () {
+            for (var j = 0; j < files.length; j++) {
+                await uploadAnyFile(files[j]);
+            }
+        })();
     });
 
     document.addEventListener('dragover', function (ev) {
@@ -1197,14 +1219,12 @@
         var files = ev.dataTransfer && ev.dataTransfer.files;
         if (!files || !files.length) return;
         ev.preventDefault();
-        var mime = guessMime(files[0]);
-        if (mime.indexOf('image/') === 0) {
-            uploadMedia(files[0], 'image');
-        } else if (mime.indexOf('video/') === 0) {
-            uploadMedia(files[0], 'video');
-        } else {
-            uploadFile(files[0]);
-        }
+        var list = Array.prototype.slice.call(files);
+        (async function () {
+            for (var i = 0; i < list.length; i++) {
+                await uploadAnyFile(list[i]);
+            }
+        })();
     });
 
     chatScroll.addEventListener('scroll', function () {
