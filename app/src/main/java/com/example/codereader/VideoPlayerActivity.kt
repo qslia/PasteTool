@@ -60,7 +60,7 @@ class VideoPlayerActivity : BaseActivity() {
         mediaController.setAnchorView(video)
         video.setMediaController(mediaController)
         video.setOnPreparedListener { player ->
-            player.isLooping = false
+            player.isLooping = true
             if (pendingPosition > 0) {
                 video.seekTo(pendingPosition)
             }
