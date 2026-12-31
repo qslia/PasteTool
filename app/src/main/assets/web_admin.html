@@ -103,37 +103,56 @@
         color: var(--text);
     }
     .page {
-        max-width: 1280px;
+        max-width: 1440px;
         margin: 0 auto;
-        padding: 24px 16px 48px;
-    }
-    .page-header {
+        padding: 16px;
         display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 16px;
-        flex-wrap: wrap;
+        align-items: stretch;
+        gap: 20px;
+        height: 100vh;
     }
-    header h1 {
-        margin: 0 0 6px;
-        font-size: 24px;
+    .sidebar {
+        width: 260px;
+        flex-shrink: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        padding: 4px 0;
+        overflow-y: auto;
+    }
+    .sidebar h1 {
+        margin: 0;
+        font-size: 22px;
+        line-height: 1.3;
     }
     .subtitle {
         margin: 0;
         color: var(--muted);
-        font-size: 14px;
-        line-height: 1.5;
+        font-size: 13px;
+        line-height: 1.55;
     }
     .bottom-controls {
         display: flex;
-        align-items: center;
-        gap: 12px;
-        flex-wrap: wrap;
-        margin-top: 16px;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        margin-top: 4px;
     }
     .lang-switch {
         display: inline-flex;
         flex-shrink: 0;
+    }
+    .theme-switch {
+        flex-direction: column;
+        width: 100%;
+        gap: 6px;
+    }
+    .theme-switch .lang-btn,
+    .theme-switch .lang-btn:first-child,
+    .theme-switch .lang-btn:last-child {
+        width: 100%;
+        border-radius: 8px;
+        margin-left: 0;
     }
     .lang-btn {
         height: 34px;
@@ -156,7 +175,12 @@
     }
     .lang-btn.active:hover { background: var(--primary); }
     .card {
-        margin-top: 20px;
+        margin-top: 0;
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
         background: var(--card);
         border: 1px solid var(--border);
         border-radius: 12px;
@@ -195,8 +219,9 @@
     .message.error { color: var(--danger); }
     .message.success { color: var(--success); }
     .chat-scroll {
-        height: min(84vh, 920px);
-        min-height: 320px;
+        flex: 1 1 auto;
+        height: auto;
+        min-height: 0;
         overflow-y: auto;
         padding: 16px;
         background: var(--chat-bg);
@@ -410,6 +435,40 @@
         margin-left: auto;
         flex-wrap: wrap;
     }
+    @media (max-width: 760px) {
+        .page {
+            flex-direction: column;
+            height: auto;
+            gap: 12px;
+        }
+        .sidebar {
+            width: 100%;
+            overflow-y: visible;
+        }
+        .bottom-controls {
+            flex-direction: row;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .theme-switch {
+            flex-direction: row;
+            flex-wrap: wrap;
+            width: auto;
+            gap: 0;
+        }
+        .theme-switch .lang-btn,
+        .theme-switch .lang-btn:first-child,
+        .theme-switch .lang-btn:last-child {
+            width: auto;
+            border-radius: 0;
+            margin-left: 0;
+        }
+        .theme-switch .lang-btn:first-child { border-radius: 8px 0 0 8px; }
+        .theme-switch .lang-btn:last-child { border-radius: 0 8px 8px 0; margin-left: -1px; }
+        .card {
+            height: min(80vh, 920px);
+        }
+    }
     @media (max-width: 640px) {
         .bubble { max-width: 88%; }
     }
@@ -417,12 +476,22 @@
 </head>
 <body>
 <div class="page">
-    <header class="page-header">
-        <div>
-            <h1 data-i18n="title">Paste Tool · Web Admin</h1>
-            <p class="subtitle" data-i18n="subtitle">A chat-style clipboard bridge for text, images, videos and files. Messages sent from the phone appear here automatically — click Copy on a message to put it on the computer clipboard, or send text, images, videos and files from this computer to the phone.</p>
+    <aside class="sidebar">
+        <h1 data-i18n="title">Paste Tool · Web Admin</h1>
+        <p class="subtitle" data-i18n="subtitle">A chat-style clipboard bridge for text, images, videos and files. Messages sent from the phone appear here automatically — click Copy on a message to put it on the computer clipboard, or send text, images, videos and files from this computer to the phone.</p>
+        <div class="bottom-controls">
+            <div class="lang-switch" role="group" aria-label="Language">
+                <button id="langEnButton" type="button" class="lang-btn active" aria-pressed="true">English</button>
+                <button id="langZhButton" type="button" class="lang-btn" aria-pressed="false">中文简体</button>
+            </div>
+            <div class="lang-switch theme-switch" role="group" aria-label="Theme">
+                <button id="themeLightButton" type="button" class="lang-btn theme-btn active" data-theme-choice="light" data-i18n="themeLight" aria-pressed="true">Light</button>
+                <button id="themeDarkButton" type="button" class="lang-btn theme-btn" data-theme-choice="dark" data-i18n="themeDark" aria-pressed="false">Dark</button>
+                <button id="themeMoriSoftButton" type="button" class="lang-btn theme-btn" data-theme-choice="mori_soft" data-i18n="themeMoriSoft" aria-pressed="false">Mori Soft</button>
+                <button id="themeMoriForestButton" type="button" class="lang-btn theme-btn" data-theme-choice="mori_forest" data-i18n="themeMoriForest" aria-pressed="false">Mori Forest</button>
+            </div>
         </div>
-    </header>
+    </aside>
 
     <section class="card">
         <div class="chat-header">
@@ -456,18 +525,6 @@
             </div>
         </form>
     </section>
-    <div class="bottom-controls">
-        <div class="lang-switch" role="group" aria-label="Language">
-            <button id="langEnButton" type="button" class="lang-btn active" aria-pressed="true">English</button>
-            <button id="langZhButton" type="button" class="lang-btn" aria-pressed="false">中文简体</button>
-        </div>
-        <div class="lang-switch theme-switch" role="group" aria-label="Theme">
-            <button id="themeLightButton" type="button" class="lang-btn theme-btn active" data-theme-choice="light" data-i18n="themeLight" aria-pressed="true">Light</button>
-            <button id="themeDarkButton" type="button" class="lang-btn theme-btn" data-theme-choice="dark" data-i18n="themeDark" aria-pressed="false">Dark</button>
-            <button id="themeMoriSoftButton" type="button" class="lang-btn theme-btn" data-theme-choice="mori_soft" data-i18n="themeMoriSoft" aria-pressed="false">Mori Soft</button>
-            <button id="themeMoriForestButton" type="button" class="lang-btn theme-btn" data-theme-choice="mori_forest" data-i18n="themeMoriForest" aria-pressed="false">Mori Forest</button>
-        </div>
-    </div>
 </div>
 
 <script>
@@ -1320,6 +1377,17 @@
         applyLanguage();
     }
 
+    var MAX_COMPOSER_HEIGHT = 200;
+
+    function resizeComposerInput() {
+        sendText.style.height = 'auto';
+        var height = Math.min(sendText.scrollHeight + 2, MAX_COMPOSER_HEIGHT);
+        sendText.style.height = Math.max(76, height) + 'px';
+        sendText.style.overflowY = sendText.scrollHeight > MAX_COMPOSER_HEIGHT ? 'auto' : 'hidden';
+    }
+
+    sendText.addEventListener('input', resizeComposerInput);
+
     sendForm.addEventListener('submit', async function (ev) {
         ev.preventDefault();
         var content = sendText.value;
@@ -1332,6 +1400,7 @@
         try {
             await api('/api/clips', 'POST', { content: content });
             sendText.value = '';
+            resizeComposerInput();
             showMessage(sendMessage, t('msgSentToPhone'), false);
             await loadClips(true, true);
             sendText.focus();
@@ -1351,6 +1420,7 @@
 
     clearSendButton.addEventListener('click', function () {
         sendText.value = '';
+        resizeComposerInput();
         clearMessage(sendMessage);
         sendText.focus();
     });
@@ -1461,6 +1531,7 @@
 
     applyTheme(currentTheme);
     applyLanguage();
+    resizeComposerInput();
     loadClips(true, true);
     setInterval(function () {
         if (!document.hidden) {
