@@ -388,11 +388,12 @@
     }
     .bubble .bubble-btn:hover { background: rgba(128, 128, 128, 0.18); }
     .composer {
-        padding: 12px 16px 16px;
+        padding: 10px 12px 12px;
         border-top: 1px solid var(--border);
         background: var(--card);
     }
-    .composer .message { margin: 0 0 8px; min-height: 0; }
+    .composer .message { margin: 0 0 6px; min-height: 0; }
+    .composer-box { position: relative; }
     textarea {
         width: 100%;
         min-width: 0;
@@ -404,36 +405,60 @@
         line-height: 1.5;
         color: var(--text);
         background: var(--input-bg);
-        resize: vertical;
+        resize: none;
         overflow-y: auto;
     }
     textarea::placeholder { color: var(--muted); }
     textarea.composer-input {
-        min-height: 76px;
-        max-height: 200px;
+        display: block;
+        min-height: 84px;
+        max-height: 45vh;
+        padding: 10px 12px 48px;
     }
     textarea:focus {
         outline: 2px solid var(--focus-ring);
         border-color: var(--primary);
     }
-    .composer-footer {
+    .composer-toolbar {
+        position: absolute;
+        left: 8px;
+        right: 8px;
+        bottom: 8px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 12px;
-        flex-wrap: wrap;
-        margin-top: 10px;
-    }
-    .hint-inline {
-        color: var(--muted);
-        font-size: 13px;
-        line-height: 1.5;
-    }
-    .form-actions {
-        display: flex;
         gap: 8px;
-        margin-left: auto;
-        flex-wrap: wrap;
+        pointer-events: none;
+    }
+    .composer-tools {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        pointer-events: auto;
+    }
+    .composer-toolbar .send-btn { pointer-events: auto; }
+    .icon-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        border-radius: 8px;
+        border: 1px solid transparent;
+        background: transparent;
+        color: var(--muted);
+        font-size: 15px;
+        line-height: 1;
+    }
+    .icon-btn:hover {
+        background: var(--button-hover);
+        color: var(--text);
+    }
+    .send-btn {
+        height: 32px;
+        padding: 0 14px;
+        font-size: 13px;
     }
     @media (max-width: 760px) {
         .page {
@@ -507,20 +532,33 @@
         </div>
         <form id="sendForm" class="composer" autocomplete="off">
             <div id="sendMessage" class="message" role="status" aria-live="polite"></div>
-            <textarea id="sendText" class="composer-input" spellcheck="false"
-                data-i18n-placeholder="composerPlaceholder"
-                placeholder="Type or paste a message to send to the phone (Ctrl+V)..."></textarea>
-            <div class="composer-footer">
-                <span class="hint-inline" data-i18n="hint">Ctrl+Enter sends. You can also paste or drop images/videos/files here, or click Send image / Send video / Send file (multiple selection supported; image max 10 MB, video/file max 100 MB).</span>
-                <div class="form-actions">
-                    <button id="clearSendButton" type="button" data-i18n="clear">Clear</button>
-                    <button id="sendImageButton" type="button" data-i18n="sendImage">Send image</button>
-                    <input id="sendImageInput" type="file" accept="image/*" multiple hidden>
-                    <button id="sendVideoButton" type="button" data-i18n="sendVideo">Send video</button>
-                    <input id="sendVideoInput" type="file" accept="video/*" multiple hidden>
-                    <button id="sendFileButton" type="button" data-i18n="sendFile">Send file</button>
-                    <input id="sendFileInput" type="file" multiple hidden>
-                    <button id="sendButton" type="submit" class="primary" data-i18n="sendToPhone">Send to phone</button>
+            <div class="composer-box">
+                <textarea id="sendText" class="composer-input" spellcheck="false"
+                    data-i18n-placeholder="composerPlaceholder"
+                    data-i18n-title="hint"
+                    title="Ctrl+Enter sends. You can also paste or drop images/videos/files here, or click Send image / Send video / Send file (multiple selection supported; image max 10 MB, video/file max 100 MB)."
+                    placeholder="Type or paste a message to send to the phone (Ctrl+V)..."></textarea>
+                <div class="composer-toolbar">
+                    <div class="composer-tools">
+                        <button id="sendImageButton" type="button" class="icon-btn" title="Send image" aria-label="Send image" data-i18n-title="sendImage">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                        </button>
+                        <input id="sendImageInput" type="file" accept="image/*" multiple hidden>
+                        <button id="sendVideoButton" type="button" class="icon-btn" title="Send video" aria-label="Send video" data-i18n-title="sendVideo">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="2"/><path d="m16 10 6-3v10l-6-3"/></svg>
+                        </button>
+                        <input id="sendVideoInput" type="file" accept="video/*" multiple hidden>
+                        <button id="sendFileButton" type="button" class="icon-btn" title="Send file" aria-label="Send file" data-i18n-title="sendFile">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.44 11.05 12.25 20.24a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+                        </button>
+                        <input id="sendFileInput" type="file" multiple hidden>
+                        <button id="clearSendButton" type="button" class="icon-btn" title="Clear" aria-label="Clear" data-i18n-title="clear">
+                            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                        </button>
+                    </div>
+                    <button id="sendButton" type="submit" class="primary send-btn" title="Send to phone" aria-label="Send to phone" data-i18n-title="sendToPhone">
+                        <span data-i18n="sendShort">Send</span>
+                    </button>
                 </div>
             </div>
         </form>
@@ -562,6 +600,7 @@
             sendVideo: 'Send video',
             sendFile: 'Send file',
             sendToPhone: 'Send to phone',
+            sendShort: 'Send',
             phone: 'Phone',
             computer: 'Computer',
             copy: 'Copy',
@@ -606,6 +645,7 @@
             sendVideo: '发送视频',
             sendFile: '发送文件',
             sendToPhone: '发送到手机',
+            sendShort: '发送',
             phone: '手机',
             computer: '电脑',
             copy: '复制',
@@ -1325,6 +1365,14 @@
                 t(placeholders[k].getAttribute('data-i18n-placeholder'))
             );
         }
+        var titles = document.querySelectorAll('[data-i18n-title]');
+        for (var m = 0; m < titles.length; m++) {
+            var titleText = t(titles[m].getAttribute('data-i18n-title'));
+            titles[m].setAttribute('title', titleText);
+            if (titles[m].hasAttribute('aria-label')) {
+                titles[m].setAttribute('aria-label', titleText);
+            }
+        }
         langEnButton.classList.toggle('active', currentLang === 'en');
         langZhButton.classList.toggle('active', currentLang === 'zh');
         langEnButton.setAttribute('aria-pressed', currentLang === 'en' ? 'true' : 'false');
@@ -1377,16 +1425,23 @@
         applyLanguage();
     }
 
-    var MAX_COMPOSER_HEIGHT = 200;
+    function maxComposerHeight() {
+        return Math.max(120, Math.floor(window.innerHeight * 0.45));
+    }
 
     function resizeComposerInput() {
+        var maxHeight = maxComposerHeight();
         sendText.style.height = 'auto';
-        var height = Math.min(sendText.scrollHeight + 2, MAX_COMPOSER_HEIGHT);
-        sendText.style.height = Math.max(76, height) + 'px';
-        sendText.style.overflowY = sendText.scrollHeight > MAX_COMPOSER_HEIGHT ? 'auto' : 'hidden';
+        var height = Math.min(sendText.scrollHeight + 2, maxHeight);
+        sendText.style.height = Math.max(84, height) + 'px';
+        sendText.style.overflowY = sendText.scrollHeight > maxHeight ? 'auto' : 'hidden';
+        if (stickToBottom) {
+            scrollChatToBottom();
+        }
     }
 
     sendText.addEventListener('input', resizeComposerInput);
+    window.addEventListener('resize', resizeComposerInput);
 
     sendForm.addEventListener('submit', async function (ev) {
         ev.preventDefault();
