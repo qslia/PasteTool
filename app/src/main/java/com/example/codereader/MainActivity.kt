@@ -59,6 +59,7 @@ import java.util.concurrent.Executors
 class MainActivity : BaseActivity() {
 
     private lateinit var dbHelper: ClipDbHelper
+    private lateinit var headerTitle: TextView
     private lateinit var messageScrollView: ScrollView
     private lateinit var messageList: LinearLayout
     private lateinit var emptyTextView: TextView
@@ -127,6 +128,7 @@ class MainActivity : BaseActivity() {
         )
         dbHelper = ClipDbHelper(this)
 
+        headerTitle = findViewById(R.id.headerTitle)
         messageScrollView = findViewById(R.id.messageScrollView)
         messageList = findViewById(R.id.messageList)
         emptyTextView = findViewById(R.id.emptyTextView)
@@ -197,6 +199,11 @@ class MainActivity : BaseActivity() {
         stopInlineVideo()
         messageList.removeAllViews()
         val isEmpty = clips.isEmpty()
+        headerTitle.text = if (isEmpty) {
+            getString(R.string.app_name)
+        } else {
+            getString(R.string.header_title_with_count, getString(R.string.app_name), clips.size)
+        }
         emptyTextView.visibility = if (isEmpty) View.VISIBLE else View.GONE
         if (isEmpty) {
             return

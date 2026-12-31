@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">Paste Tool</string>
+    <string name="header_title_with_count">%1$s · %2$d</string>
     <string name="font_size">Font</string>
     <string name="font_size_dialog_title">Font size</string>
     <string name="font_size_small">Small</string>
