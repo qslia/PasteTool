@@ -211,11 +211,7 @@ class MainActivity : BaseActivity() {
         renderMessages(clips)
     }
 
-    private fun renderMessages(
-        clips: List<Clip>,
-        startIndexOverride: Int? = null,
-        restoreScrollY: Int? = null,
-    ) {
+    private fun renderMessages(clips: List<Clip>) {
         stopInlineVideo()
         messageList.removeAllViews()
         readyToLoadEarlier = false
@@ -232,20 +228,12 @@ class MainActivity : BaseActivity() {
             renderedStartIndex = 0
             return
         }
-        renderedStartIndex = if (startIndexOverride != null) {
-            startIndexOverride.coerceIn(0, clips.size - 1)
-        } else {
-            maxOf(0, clips.size - INITIAL_MESSAGE_BATCH)
-        }
+        renderedStartIndex = maxOf(0, clips.size - INITIAL_MESSAGE_BATCH)
         for (index in renderedStartIndex until clips.size) {
             messageList.addView(createMessageView(clips[index]))
         }
         messageScrollView.post {
-            if (restoreScrollY != null) {
-                messageScrollView.scrollTo(0, restoreScrollY)
-            } else {
-                messageScrollView.fullScroll(View.FOCUS_DOWN)
-            }
+            messageScrollView.fullScroll(View.FOCUS_DOWN)
             messageScrollView.post { readyToLoadEarlier = true }
         }
     }
@@ -417,7 +405,7 @@ class MainActivity : BaseActivity() {
             saveView.visibility = View.GONE
         }
         deleteView.visibility = View.VISIBLE
-        deleteView.setOnClickListener { deleteMessage(clip) }
+        deleteView.setOnClickListener { deleteMessage(clip, itemView) }
         return itemView
     }
 
@@ -472,21 +460,40 @@ class MainActivity : BaseActivity() {
         }
     }
 
-    private fun deleteMessage(clip: Clip) {
+    private fun deleteMessage(clip: Clip, itemView: View) {
         stopInlineVideo()
-        val previousScrollY = messageScrollView.scrollY
-        val previousStartIndex = renderedStartIndex
         val deleted = dbHelper.deleteClip(clip.id)
-        if (deleted) {
-            val clips = dbHelper.getAllClips().sortedBy { it.id }
-            renderMessages(
-                clips,
-                startIndexOverride = previousStartIndex,
-                restoreScrollY = previousScrollY,
-            )
-        } else {
+        if (!deleted) {
             Toast.makeText(this, R.string.message_delete_failed, Toast.LENGTH_SHORT).show()
             refreshClips()
+            return
+        }
+        val deletedIndex = allClips.indexOfFirst { it.id == clip.id }
+        allClips = if (deletedIndex >= 0) {
+            allClips.toMutableList().apply { removeAt(deletedIndex) }
+        } else {
+            allClips.filterNot { it.id == clip.id }
+        }
+        if (deletedIndex in 0 until renderedStartIndex) {
+            renderedStartIndex -= 1
+        }
+        if (itemView.parent === messageList) {
+            messageList.removeView(itemView)
+        }
+        val isEmpty = allClips.isEmpty()
+        headerTitle.text = if (isEmpty) {
+            getString(R.string.app_name)
+        } else {
+            getString(R.string.header_title_with_count, getString(R.string.app_name), allClips.size)
+        }
+        emptyTextView.visibility = if (isEmpty) View.VISIBLE else View.GONE
+        if (isEmpty) {
+            renderedStartIndex = 0
+            readyToLoadEarlier = false
+            return
+        }
+        if (renderedStartIndex >= allClips.size) {
+            renderMessages(allClips)
         }
     }
 
