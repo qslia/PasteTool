@@ -11,7 +11,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 
 /**
  * Full-screen image viewer opened by tapping an image bubble on the phone.
- * Supports pinch-to-zoom, double-tap zoom and drag-to-pan.
+ * Supports pinch-to-zoom, tap-to-zoom and drag-to-pan.
  */
 class ImageViewerActivity : BaseActivity() {
 

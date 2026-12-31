@@ -11,7 +11,7 @@ import android.view.ScaleGestureDetector
 import androidx.appcompat.widget.AppCompatImageView
 
 /**
- * Image view with pinch-to-zoom, double-tap zoom and drag-to-pan, used by the
+ * Image view with pinch-to-zoom, tap-to-zoom and drag-to-pan, used by the
  * full-screen image viewer.
  */
 class ZoomImageView @JvmOverloads constructor(
@@ -66,7 +66,7 @@ class ZoomImageView @JvmOverloads constructor(
                 return true
             }
 
-            override fun onDoubleTap(e: MotionEvent): Boolean {
+            override fun onSingleTapUp(e: MotionEvent): Boolean {
                 val current = currentScale()
                 if (current <= 0f) {
                     return false

@@ -576,11 +576,7 @@ class MainActivity : BaseActivity() {
                 imageView.maxWidth = maxImageWidth
                 imageView.maxHeight = maxImageHeight
                 imageView.setImageDrawable(null)
-                setOnSingleOrDoubleClickListener(
-                    imageView,
-                    onSingleClick = {},
-                    onDoubleClick = { openImageViewer(clip) },
-                )
+                imageView.setOnClickListener { openImageViewer(clip) }
                 loadMessageImage(fileName, imageView, contentView, contentColor, maxTextWidth)
             } else {
                 imageView.visibility = View.GONE

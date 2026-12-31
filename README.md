@@ -43,7 +43,7 @@ Hand-drawn vector wireframes of the two sides (not screenshots):
   - **Delete on the phone**: tap **Delete** at the bottom of any message bubble (text, image, video or file); it removes the message from SQLite and deletes its stored media/thumbnail file.
   - **Images**: stored privately in the app, shown as scaled previews in the chat, and removed from storage when the message is deleted. Supports PNG, JPEG, WebP, GIF, BMP and HEIC/HEIF; maximum image size is 4 GB.
   - **Videos**: stored privately in the app, shown as a thumbnail preview in the chat (first key frame extracted with `MediaMetadataRetriever`, cached as a JPEG next to the video, centered play badge, duration and file size pill), and removed from storage (along with its cached thumbnail) when the message is deleted. Maximum video size is 4 GB; videos are validated with `MediaMetadataRetriever` (playable MP4/MOV/WebM/MKV/3GP/AVI depending on the phone's codecs) when sent or received.
-  - **Full-screen image viewer**: double-tap any image bubble to open it full screen (dark background, sender shown in the top bar). Pinch to zoom, double-tap inside the viewer to toggle between fit and 2.5× zoom, drag to pan, Back or the arrow to close. The screen stays on while viewing.
+  - **Full-screen image viewer**: tap any image bubble to open it full screen (dark background, sender shown in the top bar). Pinch to zoom, single-tap inside the viewer to toggle between fit and 2.5× zoom, drag to pan, Back or the arrow to close. The screen stays on while viewing.
   - **Inline video playback**: tap a video preview in a bubble to play it right there — the inline player replaces the thumbnail/play badge/meta in place (same size and position) with **no playback bar/controls overlay**; the video loops continuously until you tap it again to pause or resume. To avoid a black flash, the thumbnail stays on top while the player prepares and is only swapped away when the first video frame is rendered (`MEDIA_INFO_VIDEO_RENDERING_START`, with a short fallback timer). Only one inline video plays at a time, it pauses when the app goes to the background, and playback errors restore the preview and show a message.
   - **Full-screen video player**: double-tap a video bubble to open `VideoPlayerActivity` with playback controls; the video loops continuously, playback position is kept across rotation/pause, and the screen stays on while playing.
   - Auto-scrolls to the newest message; timestamps shown as `HH:mm` today, `MM-dd HH:mm` for older messages; line breaks and indentation are preserved.
@@ -72,7 +72,7 @@ Hand-drawn vector wireframes of the two sides (not screenshots):
 | Screen | Purpose |
 | --- | --- |
 | `MainActivity` | Paste Tool chat: text/image/video/file bubbles, Copy/Save on received messages, composer with Send and + (Pick image / Pick video / Pick file); header WiFi icon opens Web Admin, gear opens Settings |
-| `ImageViewerActivity` / `ZoomImageView` | Full-screen image viewer with pinch/double-tap zoom and drag-to-pan |
+| `ImageViewerActivity` / `ZoomImageView` | Full-screen image viewer with pinch/single-tap zoom and drag-to-pan |
 | `VideoPlayerActivity` | Full-screen video player with playback controls |
 | `WebAdminActivity` | Start/stop the local web admin server and show/copy its URL |
 
@@ -84,7 +84,7 @@ app/src/main/
 │   ├── BaseActivity.kt              # Applies language/font settings and the biometric/device-credential app lock
 │   ├── MainActivity.kt              # Paste Tool chat UI: bubbles, composer, clipboard actions
 │   ├── ImageViewerActivity.kt       # Full-screen image viewer
-│   ├── ZoomImageView.kt             # Pinch/double-tap zoom and pan image view
+│   ├── ZoomImageView.kt             # Pinch/single-tap zoom and pan image view
 │   ├── VideoPlayerActivity.kt       # Full-screen video player
 │   ├── Clip.kt                      # Clip model (text/image/video/file), clipboard text validation
 │   ├── ClipDbHelper.kt              # SQLite schema and queries for clips
@@ -282,7 +282,7 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 2. Set an account and password under **Easy link login** on the Web Admin screen (tap **Save account & password**), then tap **Start service**. The screen shows an easy link such as `http://192.168.1.20:8080/` and the full private URL `http://192.168.1.20:8080/?token=...`.
 3. On a computer connected to the same Wi-Fi or hotspot, type the short easy link in a browser, sign in with that account/password, and the browser redirects to the private token URL (or open the full URL directly if you copied it).
 4. **Computer → phone (text)**: type or paste text into the composer on the webpage and click **Send to phone**. The message appears on the left side of the webpage conversation; on the phone it appears as an incoming bubble on the right — tap **Copy** on it, then paste anywhere on the phone.
-5. **Computer → phone (image)**: paste an image (Ctrl+V) anywhere on the webpage, drag and drop it, or click **Send image**. On the phone it appears as an image bubble; double-tap the image to view it full screen (pinch or double-tap to zoom, drag to pan), **Copy** to put the image on the phone clipboard, or **Save** to save it to the gallery (`Pictures/PasteTool`).
+5. **Computer → phone (image)**: paste an image (Ctrl+V) anywhere on the webpage, drag and drop it, or click **Send image**. On the phone it appears as an image bubble; tap the image to view it full screen (pinch or single-tap to zoom, drag to pan), **Copy** to put the image on the phone clipboard, or **Save** to save it to the gallery (`Pictures/PasteTool`).
 6. **Computer → phone (video)**: drag and drop a video onto the webpage, paste it, or click **Send video** (max 4 GB). The webpage shows a video bubble with controls once sent. On the phone it appears as a video card showing duration and size; tap it to play inline in the bubble, double-tap it to open the full-screen player, **Copy** to put it on the phone clipboard, or **Save** to save it to `Movies/PasteTool`.
 6b. **Computer → phone (file)**: click **Send file**, drag and drop any file, or paste a file (max 4 GB). The webpage shows a file card with the extension badge, name and size. On the phone it appears as a file card with the original name and size; tap **Copy** to put it on the phone clipboard, or **Save** to save it to `Downloads/PasteTool`.
 7. **Phone → computer (text)**: type a message in the composer and tap **Send**. The webpage conversation updates automatically; click **Copy** on the message (or **Delete**) and paste anywhere on the computer.
