@@ -24,6 +24,7 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewConfiguration
+import android.view.ViewTreeObserver
 import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -261,10 +262,24 @@ class MainActivity : BaseActivity() {
             messageList.addView(itemView, 0)
         }
         renderedStartIndex = newStart
-        messageScrollView.post {
-            messageScrollView.scrollBy(0, messageList.height - oldHeight)
-            messageScrollView.post { loadingEarlier = false }
-        }
+        messageList.viewTreeObserver.addOnPreDrawListener(
+            object : ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    val observer = messageList.viewTreeObserver
+                    if (!observer.isAlive) {
+                        loadingEarlier = false
+                        return true
+                    }
+                    observer.removeOnPreDrawListener(this)
+                    val delta = messageList.height - oldHeight
+                    if (delta > 0) {
+                        messageScrollView.scrollBy(0, delta)
+                    }
+                    messageScrollView.post { loadingEarlier = false }
+                    return true
+                }
+            }
+        )
     }
 
     private fun createMessageView(clip: Clip): View {
@@ -462,8 +477,6 @@ class MainActivity : BaseActivity() {
         val previousScrollY = messageScrollView.scrollY
         val previousStartIndex = renderedStartIndex
         val deleted = dbHelper.deleteClip(clip.id)
-        val messageRes = if (deleted) R.string.message_deleted else R.string.message_delete_failed
-        Toast.makeText(this, messageRes, Toast.LENGTH_SHORT).show()
         if (deleted) {
             val clips = dbHelper.getAllClips().sortedBy { it.id }
             renderMessages(
@@ -472,6 +485,7 @@ class MainActivity : BaseActivity() {
                 restoreScrollY = previousScrollY,
             )
         } else {
+            Toast.makeText(this, R.string.message_delete_failed, Toast.LENGTH_SHORT).show()
             refreshClips()
         }
     }
