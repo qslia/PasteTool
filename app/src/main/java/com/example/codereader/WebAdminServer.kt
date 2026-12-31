@@ -57,11 +57,10 @@ class WebAdminServer(
         return try {
             when {
                 session.method == Method.GET && (uri == "/" || uri == "/index.html") -> {
-                    val themedPage = applyTheme(htmlPage)
                     val response = newFixedLengthResponse(
                         Response.Status.OK,
                         "text/html; charset=utf-8",
-                        themedPage,
+                        htmlPage,
                     )
                     response.addHeader("Cache-Control", "no-store")
                     response
@@ -145,17 +144,16 @@ class WebAdminServer(
             <meta name="viewport" content="width=device-width, initial-scale=1">
             <title>$title</title>
             <style>
-                ${WebAdminTheme.css(context)}
-                body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: var(--bg); color: var(--text); }
-                .card { max-width: 360px; margin: 12vh auto 0; padding: 24px; background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+                body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: #f5f5f7; color: #222; }
+                .card { max-width: 360px; margin: 12vh auto 0; padding: 24px; background: #fff; border: 1px solid #e0e0e0; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
                 h1 { margin: 0 0 10px; font-size: 21px; }
-                p { margin: 0 0 16px; color: var(--muted); font-size: 14px; line-height: 1.5; }
-                label { display: block; margin-bottom: 12px; font-size: 13px; color: var(--text); }
-                input { display: block; width: 100%; box-sizing: border-box; margin-top: 5px; padding: 10px 12px; border: 1px solid var(--input-border); border-radius: 8px; font-size: 15px; background: var(--input-bg); color: var(--text); }
-                input:focus { outline: 2px solid var(--focus-ring); border-color: var(--primary); }
-                button { width: 100%; height: 42px; border: 0; border-radius: 8px; background: var(--primary); color: var(--on-primary); font-size: 15px; cursor: pointer; }
-                button:hover { background: var(--primary-dark); }
-                .error { color: var(--danger); }
+                p { margin: 0 0 16px; color: #666; font-size: 14px; line-height: 1.5; }
+                label { display: block; margin-bottom: 12px; font-size: 13px; color: #444; }
+                input { display: block; width: 100%; box-sizing: border-box; margin-top: 5px; padding: 10px 12px; border: 1px solid #e0e0e0; border-radius: 8px; font-size: 15px; }
+                input:focus { outline: 2px solid rgba(98,0,238,.25); border-color: #6200ee; }
+                button { width: 100%; height: 42px; border: 0; border-radius: 8px; background: #6200ee; color: #fff; font-size: 15px; cursor: pointer; }
+                button:hover { background: #4a00b0; }
+                .error { color: #d32f2f; }
             </style>
             </head>
             <body>
@@ -206,15 +204,6 @@ class WebAdminServer(
         response.addHeader("Location", "/?token=$token")
         response.addHeader("Cache-Control", "no-store")
         return response
-    }
-
-    private fun applyTheme(html: String): String {
-        val themeStyle = "<style id=\"phone-theme\">${WebAdminTheme.css(context)}</style>"
-        return if (html.contains("</head>")) {
-            html.replace("</head>", "$themeStyle</head>")
-        } else {
-            html
-        }
     }
 
     private fun htmlEscape(text: String): String = text

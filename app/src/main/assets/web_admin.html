@@ -28,6 +28,72 @@
         --button-hover: #f5f5f5;
         --focus-ring: rgba(98, 0, 238, 0.25);
     }
+    :root[data-theme="dark"] {
+        --primary: #bb86fc;
+        --primary-dark: #9a6ee0;
+        --on-primary: #000000;
+        --danger: #ff6b6b;
+        --success: #7bd88f;
+        --border: #2e2e36;
+        --input-border: #5c5c66;
+        --bg: #121212;
+        --card: #1e1e1e;
+        --text: #e6e1e5;
+        --muted: #b0aeb3;
+        --chat-bg: #26262c;
+        --bubble-phone: #4e3f7a;
+        --on-bubble-phone: #f3eeff;
+        --bubble-computer: #26262c;
+        --on-bubble-computer: #e6e1e5;
+        --input-bg: #26262c;
+        --button-bg: #1e1e1e;
+        --button-hover: #2a2a30;
+        --focus-ring: rgba(187, 134, 252, 0.35);
+    }
+    :root[data-theme="mori_soft"] {
+        --primary: #2f7d4a;
+        --primary-dark: #24633a;
+        --on-primary: #ffffff;
+        --danger: #b3261e;
+        --success: #1f6b4a;
+        --border: #b5d7bc;
+        --input-border: #b5d7bc;
+        --bg: #e2f2e5;
+        --card: #fbfefb;
+        --text: #12220f;
+        --muted: #334d38;
+        --chat-bg: #eef6ef;
+        --bubble-phone: #2f7d4a;
+        --on-bubble-phone: #ffffff;
+        --bubble-computer: #eef6ef;
+        --on-bubble-computer: #12220f;
+        --input-bg: #fbfefb;
+        --button-bg: #fbfefb;
+        --button-hover: #eef6ef;
+        --focus-ring: rgba(47, 125, 74, 0.3);
+    }
+    :root[data-theme="mori_forest"] {
+        --primary: #2f7d4a;
+        --primary-dark: #24633a;
+        --on-primary: #ffffff;
+        --danger: #b3261e;
+        --success: #143a1f;
+        --border: #74a37d;
+        --input-border: #74a37d;
+        --bg: #a9d2ae;
+        --card: #c8e4cc;
+        --text: #0e1e10;
+        --muted: #2b4632;
+        --chat-bg: #b7d9bc;
+        --bubble-phone: #143a1f;
+        --on-bubble-phone: #ffffff;
+        --bubble-computer: #b7d9bc;
+        --on-bubble-computer: #0e1e10;
+        --input-bg: #c8e4cc;
+        --button-bg: #c8e4cc;
+        --button-hover: #b7d9bc;
+        --focus-ring: rgba(47, 125, 74, 0.35);
+    }
     * { box-sizing: border-box; }
     body {
         margin: 0;
@@ -58,10 +124,16 @@
         font-size: 14px;
         line-height: 1.5;
     }
+    .bottom-controls {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-top: 16px;
+    }
     .lang-switch {
         display: inline-flex;
         flex-shrink: 0;
-        margin-top: 16px;
     }
     .lang-btn {
         height: 34px;
@@ -384,9 +456,17 @@
             </div>
         </form>
     </section>
-    <div class="lang-switch" role="group" aria-label="Language">
-        <button id="langEnButton" type="button" class="lang-btn active" aria-pressed="true">English</button>
-        <button id="langZhButton" type="button" class="lang-btn" aria-pressed="false">中文简体</button>
+    <div class="bottom-controls">
+        <div class="lang-switch" role="group" aria-label="Language">
+            <button id="langEnButton" type="button" class="lang-btn active" aria-pressed="true">English</button>
+            <button id="langZhButton" type="button" class="lang-btn" aria-pressed="false">中文简体</button>
+        </div>
+        <div class="lang-switch theme-switch" role="group" aria-label="Theme">
+            <button id="themeLightButton" type="button" class="lang-btn theme-btn active" data-theme-choice="light" data-i18n="themeLight" aria-pressed="true">Light</button>
+            <button id="themeDarkButton" type="button" class="lang-btn theme-btn" data-theme-choice="dark" data-i18n="themeDark" aria-pressed="false">Dark</button>
+            <button id="themeMoriSoftButton" type="button" class="lang-btn theme-btn" data-theme-choice="mori_soft" data-i18n="themeMoriSoft" aria-pressed="false">Mori Soft</button>
+            <button id="themeMoriForestButton" type="button" class="lang-btn theme-btn" data-theme-choice="mori_forest" data-i18n="themeMoriForest" aria-pressed="false">Mori Forest</button>
+        </div>
     </div>
 </div>
 
@@ -408,6 +488,9 @@
     var MAX_VIDEO_BYTES = 100 * 1024 * 1024;
     var MAX_FILE_BYTES = 100 * 1024 * 1024;
     var LANG_KEY = 'pasteToolWebLang';
+    var THEME_KEY = 'pasteToolWebTheme';
+    var THEME_IDS = ['light', 'dark', 'mori_soft', 'mori_forest'];
+    var currentTheme = 'light';
 
     var I18N = {
         en: {
@@ -428,6 +511,10 @@
             copied: 'Copied ✓',
             save: 'Save',
             delete: 'Delete',
+            themeLight: 'Light',
+            themeDark: 'Dark',
+            themeMoriSoft: 'Mori Soft',
+            themeMoriForest: 'Mori Forest',
             sharedImage: 'Shared image',
             fileMessage: 'File',
             msgImageCopied: 'Image copied to computer clipboard',
@@ -468,6 +555,10 @@
             copied: '已复制 ✓',
             save: '保存',
             delete: '删除',
+            themeLight: '浅色',
+            themeDark: '深色',
+            themeMoriSoft: 'Mori Soft',
+            themeMoriForest: 'Mori Forest',
             sharedImage: '分享的图片',
             fileMessage: '文件',
             msgImageCopied: '图片已复制到电脑剪贴板',
@@ -500,6 +591,14 @@
         }
     } catch (e) {
         currentLang = 'en';
+    }
+    try {
+        var savedTheme = window.localStorage.getItem(THEME_KEY);
+        if (THEME_IDS.indexOf(savedTheme) >= 0) {
+            currentTheme = savedTheme;
+        }
+    } catch (e) {
+        currentTheme = 'light';
     }
 
     function t(key) {
@@ -1176,6 +1275,33 @@
         renderClips(renderedStartIndex);
     }
 
+    function applyTheme(themeId) {
+        if (THEME_IDS.indexOf(themeId) < 0) {
+            themeId = 'light';
+        }
+        currentTheme = themeId;
+        document.documentElement.setAttribute('data-theme', themeId);
+        var buttons = document.querySelectorAll('.theme-btn');
+        for (var i = 0; i < buttons.length; i++) {
+            var active = buttons[i].getAttribute('data-theme-choice') === themeId;
+            buttons[i].classList.toggle('active', active);
+            buttons[i].setAttribute('aria-pressed', active ? 'true' : 'false');
+        }
+    }
+
+    function setTheme(themeId) {
+        if (THEME_IDS.indexOf(themeId) < 0 || themeId === currentTheme) {
+            return;
+        }
+        currentTheme = themeId;
+        try {
+            window.localStorage.setItem(THEME_KEY, themeId);
+        } catch (e) {
+            // ignore storage errors
+        }
+        applyTheme(themeId);
+    }
+
     function setLanguage(lang) {
         if (lang !== 'en' && lang !== 'zh') {
             return;
@@ -1318,12 +1444,22 @@
         setLanguage('zh');
     });
 
+    var themeButtons = document.querySelectorAll('.theme-btn');
+    for (var themeIndex = 0; themeIndex < themeButtons.length; themeIndex++) {
+        (function (button) {
+            button.addEventListener('click', function () {
+                setTheme(button.getAttribute('data-theme-choice'));
+            });
+        })(themeButtons[themeIndex]);
+    }
+
     document.addEventListener('visibilitychange', function () {
         if (!document.hidden) {
             loadClips(false, false);
         }
     });
 
+    applyTheme(currentTheme);
     applyLanguage();
     loadClips(true, true);
     setInterval(function () {
