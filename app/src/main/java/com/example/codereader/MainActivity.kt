@@ -154,13 +154,8 @@ class MainActivity : BaseActivity() {
         settingsButton.setOnClickListener { showSettingsDialog() }
         sendMessageButton.setOnClickListener { sendTypedMessage() }
         plusButton.setOnClickListener { showAddMediaMenu(plusButton) }
-        messageScrollView.setOnScrollChangeListener { _, _, scrollY, _, _ ->
-            val threshold = (80 * resources.displayMetrics.density).toInt()
-            if (readyToLoadEarlier && !loadingEarlier &&
-                scrollY <= threshold && renderedStartIndex > 0
-            ) {
-                loadEarlierMessages()
-            }
+        messageScrollView.setOnScrollChangeListener { _, _, _, _, _ ->
+            maybeLoadEarlierMessages()
         }
     }
 
@@ -238,6 +233,15 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    private fun maybeLoadEarlierMessages() {
+        val threshold = (LOAD_EARLIER_THRESHOLD_DP * resources.displayMetrics.density).toInt()
+        if (readyToLoadEarlier && !loadingEarlier &&
+            messageScrollView.scrollY <= threshold && renderedStartIndex > 0
+        ) {
+            loadEarlierMessages()
+        }
+    }
+
     private fun loadEarlierMessages() {
         if (loadingEarlier || renderedStartIndex <= 0) {
             return
@@ -263,7 +267,10 @@ class MainActivity : BaseActivity() {
                     if (delta > 0) {
                         messageScrollView.scrollBy(0, delta)
                     }
-                    messageScrollView.post { loadingEarlier = false }
+                    messageScrollView.post {
+                        loadingEarlier = false
+                        maybeLoadEarlierMessages()
+                    }
                     return true
                 }
             }
@@ -1435,5 +1442,6 @@ class MainActivity : BaseActivity() {
         private const val VIDEO_REVEAL_FALLBACK_MS = 300L
         private const val INITIAL_MESSAGE_BATCH = 20
         private const val LOAD_EARLIER_BATCH = 20
+        private const val LOAD_EARLIER_THRESHOLD_DP = 200f
     }
 }
